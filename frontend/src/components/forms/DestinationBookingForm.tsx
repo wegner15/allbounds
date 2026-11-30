@@ -341,12 +341,12 @@ export const DestinationBookingForm: React.FC<DestinationBookingFormProps> = ({
     },
   });
 
-  // Sync defaultDestination if resolved asynchronously from countries list
+  // Sync defaultDestination if resolved asynchronously or once country options load
   useEffect(() => {
     if (defaultDestination && !dirtyFields.destination) {
       setValue('destination', defaultDestination);
     }
-  }, [defaultDestination, dirtyFields.destination, setValue]);
+  }, [defaultDestination, dirtyFields.destination, countries.length, setValue]);
 
   const watchDestination = watch('destination');
   const watchTravelType = watch('travel_type');
@@ -624,6 +624,10 @@ export const DestinationBookingForm: React.FC<DestinationBookingFormProps> = ({
                 className={`${inputBaseClass} ${errors.destination ? inputErrorClass : ''}`}
               >
                 <option value="">-- Select a Destination --</option>
+                {defaultDestination &&
+                  !countries.some((c) => c.name === defaultDestination) && (
+                    <option value={defaultDestination}>{defaultDestination}</option>
+                  )}
                 {countries.map((country) => (
                   <option key={country.id} value={country.name}>
                     {country.name} {country.region?.name ? `(${country.region.name})` : ''}

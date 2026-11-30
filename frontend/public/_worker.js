@@ -3133,6 +3133,7 @@ function isNonPublicSpaRoute(path) {
     path.startsWith('/verify/') ||
     path === '/start-planning' ||
     path === '/book-destination' ||
+    /^\/destinations\/[^/]+\/book$/.test(path) ||
     path === '/unauthorized' ||
     path === '/form-showcase' ||
     path === '/search' ||
@@ -3186,9 +3187,6 @@ export default {
     // 2. Preserve legacy redirects (matching public/_redirects & App.tsx)
     if (path === '/stays') {
       return Response.redirect(new URL('/hotels/', url.origin).toString(), 308);
-    }
-    if (/^\/destinations\/[^/]+\/book$/.test(path)) {
-      return Response.redirect(new URL('/book-destination/', url.origin).toString(), 308);
     }
     if (path.startsWith('/destinations-old/')) {
       return Response.redirect(new URL('/destinations/', url.origin).toString(), 308);

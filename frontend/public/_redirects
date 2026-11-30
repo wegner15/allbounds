@@ -1,5 +1,4 @@
 # Cloudflare Pages Legacy Redirects
-/destinations/*/book    /book-destination/  308
 /destinations-old/*     /destinations/      308
 /packages-old/*         /packages/          308
 /stays                  /hotels/            308

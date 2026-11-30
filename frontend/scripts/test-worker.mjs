@@ -519,6 +519,14 @@ test('Non-public routes (/admin/, /assets/..., /robots.txt, /sign/..., /verify/.
   const signRes = await worker.fetch(new Request('https://allboundvacations.com/sign/voucher/tok123'), env, {});
   assert.equal(signRes.status, 200);
   assert.equal(signRes.headers.get('X-Robots-Tag'), 'noindex, nofollow');
+
+  // /destinations/:slug/book and /destinations/:slug/book/ serve SPA shell directly (no redirect to /book-destination/)
+  for (const bookPath of ['/destinations/rwanda/book/', '/destinations/rwanda/book']) {
+    const bookRes = await worker.fetch(new Request(`https://allboundvacations.com${bookPath}`), env, {});
+    assert.equal(bookRes.status, 200, `Expected HTTP 200 for ${bookPath}`);
+    assert.equal(bookRes.headers.get('Location'), null);
+    assert.equal(bookRes.headers.get('X-Robots-Tag'), 'noindex, nofollow');
+  }
 });
 
 test('Legacy /stays and /stays/ routes 308-redirect to /hotels/', async () => {

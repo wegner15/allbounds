@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useForm, Controller } from 'react-hook-form';
+import React, { useState, useEffect } from 'react';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation } from '@tanstack/react-query';
@@ -16,17 +16,12 @@ import {
   DollarSign,
   Plane,
   Sparkles,
-  Heart,
-  MessageSquare,
-  ShieldCheck,
   Upload,
   CheckCircle2,
   ChevronRight,
   ChevronLeft,
-  Clock,
   Send,
-  HelpCircle,
-  Briefcase
+  AlertCircle,
 } from 'lucide-react';
 import { apiClient } from '../../lib/api';
 import { useCountries } from '../../lib/hooks/useDestinations';
@@ -45,7 +40,7 @@ export const TRAVEL_TYPES = [
   'Business Travel',
   'MICE / Group Travel',
   'School Trip',
-  'Other'
+  'Other',
 ] as const;
 
 export const CONTACT_METHODS = ['WhatsApp', 'Email', 'Phone'] as const;
@@ -54,14 +49,14 @@ export const BEST_TIME_TO_CONTACT = [
   'Morning (08:00 - 12:00)',
   'Afternoon (12:00 - 17:00)',
   'Evening (17:00 - 20:00)',
-  'Any Time'
+  'Any Time',
 ] as const;
 
 export const DATE_FLEXIBILITY_OPTIONS = [
   'Exact Dates Only',
   'Yes, Flexible',
   '± 3 Days',
-  '± 1 Week'
+  '± 1 Week',
 ] as const;
 
 export const ACCOMMODATION_CATEGORIES = [
@@ -72,7 +67,7 @@ export const ACCOMMODATION_CATEGORIES = [
   'Boutique Hotel',
   'Resort',
   'Lodge / Safari Camp',
-  'Flexible / Any'
+  'Flexible / Any',
 ] as const;
 
 export const ROOM_PREFERENCES = [
@@ -81,7 +76,7 @@ export const ROOM_PREFERENCES = [
   'Twin',
   'Family Room',
   'Suite',
-  'Flexible'
+  'Flexible',
 ] as const;
 
 export const MEAL_PLANS = [
@@ -90,7 +85,7 @@ export const MEAL_PLANS = [
   'Half Board (Breakfast & Dinner)',
   'Full Board (All Meals)',
   'All Inclusive',
-  'Flexible'
+  'Flexible',
 ] as const;
 
 export const BUDGET_RANGES = [
@@ -99,7 +94,7 @@ export const BUDGET_RANGES = [
   '$2,500 - $5,000 per person',
   '$5,000 - $10,000 per person',
   '$10,000+ per person',
-  'Flexible / Not Sure'
+  'Flexible / Not Sure',
 ] as const;
 
 export const FLIGHT_OPTIONS = ['Yes', 'No', 'Already Booked'] as const;
@@ -108,7 +103,7 @@ export const CABIN_CLASSES = [
   'Economy',
   'Premium Economy',
   'Business Class',
-  'First Class'
+  'First Class',
 ] as const;
 
 export const TRANSPORT_OPTIONS = ['Private', 'Shared', 'Self-drive', 'None'] as const;
@@ -129,7 +124,7 @@ export const EXPERIENCE_ACTIVITIES = [
   'Luxury Experiences',
   'Wellness / Spa',
   'Photography',
-  'Other'
+  'Other',
 ];
 
 export const SPECIAL_OCCASIONS = [
@@ -140,7 +135,7 @@ export const SPECIAL_OCCASIONS = [
   'Wedding',
   'Proposal',
   'Family Celebration',
-  'Other'
+  'Other',
 ] as const;
 
 export const LEAD_SOURCES = [
@@ -154,7 +149,7 @@ export const LEAD_SOURCES = [
   'Travel Agent',
   'Previous Customer',
   'Website',
-  'Other'
+  'Other',
 ] as const;
 
 export const TRAVEL_TIMEFRAMES = [
@@ -163,7 +158,7 @@ export const TRAVEL_TIMEFRAMES = [
   '3–6 months',
   '6–12 months',
   'More than 12 months',
-  'Just researching'
+  'Just researching',
 ] as const;
 
 // Zod Form Schema (High-converting: only essential fields marked mandatory)
@@ -224,25 +219,70 @@ const destinationBookingSchema = z.object({
 
   // 10. Consent
   privacy_consent: z.boolean().refine((val) => val === true, {
-    message: 'You must agree to the privacy policy to submit an inquiry'
+    message: 'You must agree to the privacy policy to submit an inquiry',
   }),
-  marketing_consent: z.boolean().optional()
+  marketing_consent: z.boolean().optional(),
 });
 
 export type DestinationBookingFormData = z.infer<typeof destinationBookingSchema>;
+
+export interface DestinationBookingSummary {
+  destination: string;
+  travelType: string;
+  startDate: string;
+  returnDate: string;
+  nights: string;
+  adults: number;
+  children: number;
+  infants: number;
+  rooms: number;
+  accommodation: string;
+  budget: string;
+  activitiesCount: number;
+  currentStep: number;
+}
 
 interface DestinationBookingFormProps {
   defaultDestination?: string;
   countryId?: number;
   onSuccess?: () => void;
   isModal?: boolean;
+  hideHeaderBanner?: boolean;
+  onSummaryChange?: (summary: DestinationBookingSummary) => void;
 }
+
+const STEPS = [
+  { num: 1, label: 'Contact & Destination', shortLabel: 'Contact' },
+  { num: 2, label: 'Trip & Group', shortLabel: 'Trip' },
+  { num: 3, label: 'Stay & Budget', shortLabel: 'Budget' },
+  { num: 4, label: 'Experiences & Notes', shortLabel: 'Finish' },
+] as const;
+
+const labelClass =
+  'block text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1A3647] mb-2';
+
+const inputBaseClass =
+  'w-full px-4 py-3 bg-[#FAF7F2]/60 border border-stone-200/90 rounded-xl text-sm text-[#0F2937] placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#0B4A5A] focus:ring-2 focus:ring-[#0B4A5A]/15 transition-all';
+
+const inputErrorClass = 'border-red-400 bg-red-50/40 focus:border-red-500 focus:ring-red-500/15';
+
+const FieldError: React.FC<{ message?: string }> = ({ message }) => {
+  if (!message) return null;
+  return (
+    <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-red-600" role="alert">
+      <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+      <span>{message}</span>
+    </p>
+  );
+};
 
 export const DestinationBookingForm: React.FC<DestinationBookingFormProps> = ({
   defaultDestination = '',
   countryId,
   onSuccess,
-  isModal = false
+  isModal = false,
+  hideHeaderBanner = false,
+  onSummaryChange,
 }) => {
   const [currentStep, setCurrentStep] = useState<number>(1);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
@@ -253,11 +293,10 @@ export const DestinationBookingForm: React.FC<DestinationBookingFormProps> = ({
   const {
     register,
     handleSubmit,
-    control,
     watch,
     setValue,
     trigger,
-    formState: { errors, isSubmitting }
+    formState: { errors, isSubmitting, dirtyFields },
   } = useForm<DestinationBookingFormData>({
     resolver: zodResolver(destinationBookingSchema),
     defaultValues: {
@@ -297,16 +336,70 @@ export const DestinationBookingForm: React.FC<DestinationBookingFormProps> = ({
       lead_source: 'Website',
       travel_timeframe: '1–3 months',
       message: '',
-      privacy_consent: true as any,
-      marketing_consent: true
-    }
+      privacy_consent: true,
+      marketing_consent: true,
+    },
   });
 
+  // Sync defaultDestination if resolved asynchronously from countries list
+  useEffect(() => {
+    if (defaultDestination && !dirtyFields.destination) {
+      setValue('destination', defaultDestination);
+    }
+  }, [defaultDestination, dirtyFields.destination, setValue]);
+
   const watchDestination = watch('destination');
-  const watchChildren = watch('children');
+  const watchTravelType = watch('travel_type');
+  const watchStartDate = watch('start_date');
+  const watchReturnDate = watch('return_date');
+  const watchNights = watch('number_of_nights');
+  const watchAdults = watch('adults');
+  const watchChildren = watch('children') || 0;
+  const watchInfants = watch('infants') || 0;
+  const watchRooms = watch('rooms_required') || 1;
+  const watchAccommodation = watch('accommodation_category');
+  const watchBudget = watch('budget_per_person');
   const watchHasPackage = watch('has_preferred_package');
   const watchNeedFlights = watch('need_flights');
   const watchSelectedActivities = watch('selected_activities') || [];
+
+  const activitiesCount = watchSelectedActivities.length;
+
+  // Report live summary to parent sidebar if requested
+  useEffect(() => {
+    if (!onSummaryChange) return;
+    onSummaryChange({
+      destination: watchDestination || defaultDestination,
+      travelType: watchTravelType || 'Holiday / Vacation',
+      startDate: watchStartDate || '',
+      returnDate: watchReturnDate || '',
+      nights: watchNights || '',
+      adults: Number.isFinite(watchAdults) ? watchAdults : 2,
+      children: Number.isFinite(watchChildren) ? watchChildren : 0,
+      infants: Number.isFinite(watchInfants) ? watchInfants : 0,
+      rooms: Number.isFinite(watchRooms) ? watchRooms : 1,
+      accommodation: watchAccommodation || '4★ Superior',
+      budget: watchBudget || '$1,000 - $2,500 per person',
+      activitiesCount,
+      currentStep,
+    });
+  }, [
+    onSummaryChange,
+    watchDestination,
+    defaultDestination,
+    watchTravelType,
+    watchStartDate,
+    watchReturnDate,
+    watchNights,
+    watchAdults,
+    watchChildren,
+    watchInfants,
+    watchRooms,
+    watchAccommodation,
+    watchBudget,
+    activitiesCount,
+    currentStep,
+  ]);
 
   // Inquiry Mutation
   const inquiryMutation = useMutation({
@@ -354,8 +447,8 @@ export const DestinationBookingForm: React.FC<DestinationBookingFormProps> = ({
           lead_source: data.lead_source,
           travel_timeframe: data.travel_timeframe,
           uploaded_filename: uploadedFile ? uploadedFile.name : undefined,
-          marketing_consent: data.marketing_consent
-        }
+          marketing_consent: data.marketing_consent,
+        },
       };
 
       return apiClient.post('/api/v1/bookings/inquiries/', inquiryData);
@@ -367,10 +460,10 @@ export const DestinationBookingForm: React.FC<DestinationBookingFormProps> = ({
       );
       if (onSuccess) onSuccess();
     },
-    onError: (err: any) => {
+    onError: (err: unknown) => {
       toast.error('Failed to submit inquiry. Please check your details and try again.');
       console.error('Submission error:', err);
-    }
+    },
   });
 
   const onSubmit = async (data: DestinationBookingFormData) => {
@@ -399,42 +492,65 @@ export const DestinationBookingForm: React.FC<DestinationBookingFormProps> = ({
   const toggleActivity = (act: string) => {
     const current = watchSelectedActivities;
     if (current.includes(act)) {
-      setValue('selected_activities', current.filter((item) => item !== act));
+      setValue(
+        'selected_activities',
+        current.filter((item) => item !== act)
+      );
     } else {
       setValue('selected_activities', [...current, act]);
     }
   };
 
+  const activeStepMeta = STEPS[currentStep - 1];
+
   return (
-    <div className={`bg-white rounded-2xl ${isModal ? 'p-4 sm:p-6' : 'p-6 sm:p-10 shadow-xl border border-gray-100'}`}>
-      {/* Header Banner */}
-      <div className="mb-8 text-center border-b border-gray-100 pb-6">
-        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-primary/10 text-primary-dark font-bold text-xs uppercase tracking-wider mb-3">
-          <Sparkles className="w-4 h-4 text-primary" />
-          <span>Destination Booking Inquiry</span>
+    <div
+      className={`bg-white rounded-3xl ${
+        isModal
+          ? 'p-4 sm:p-6'
+          : 'p-6 sm:p-8 lg:p-10 shadow-[0_16px_48px_-16px_rgba(15,41,55,0.12)] border border-stone-200/70'
+      }`}
+    >
+      {/* Header & Stepper */}
+      <div className="mb-8 border-b border-stone-200/80 pb-6">
+        {!hideHeaderBanner && (
+          <div className="text-center mb-6">
+            <div className="inline-flex items-center justify-center gap-3 mb-2">
+              <span className="w-8 h-px bg-[#0F2937]/25" aria-hidden="true" />
+              <span className="text-[11px] font-semibold tracking-[0.24em] text-[#9A7427] uppercase">
+                Tailor-Made Inquiry
+              </span>
+              <span className="w-8 h-px bg-[#0F2937]/25" aria-hidden="true" />
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-bold font-playfair text-[#0D2535] leading-tight">
+              Book Your Dream Destination
+            </h2>
+            <p className="text-sm text-[#4A5568] mt-1.5 max-w-xl mx-auto">
+              Share your preferences below and our travel consultants will craft a personalized itinerary within 24 hours.
+            </p>
+          </div>
+        )}
+
+        {/* Mobile step indicator */}
+        <div className="flex items-center justify-between mb-4 sm:hidden">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9A7427]">
+            Step {currentStep} of 4
+          </span>
+          <span className="text-xs font-semibold text-[#0D2535]">
+            {activeStepMeta.label}
+          </span>
         </div>
-        <h2 className="text-2xl sm:text-3xl font-bold font-playfair text-gray-900 leading-tight">
-          Book Your Dream Destination
-        </h2>
-        <p className="text-sm sm:text-base text-gray-600 font-sans mt-2 max-w-xl mx-auto">
-          Fill out your travel preferences below. Our expert travel consultants will craft a customized itinerary and get back to you within 24 hours.
-        </p>
 
         {/* Stepper Progress Bar */}
-        <div className="mt-6 max-w-xl mx-auto">
+        <nav aria-label="Booking inquiry progress" className="max-w-2xl mx-auto">
           <div className="flex items-center justify-between relative">
-            <div className="absolute top-1/2 left-0 w-full h-1 bg-gray-200 -translate-y-1/2 z-0" />
+            <div className="absolute top-[18px] left-5 right-5 h-0.5 bg-stone-200 z-0" />
             <div
-              className="absolute top-1/2 left-0 h-1 bg-primary -translate-y-1/2 z-0 transition-all duration-300"
-              style={{ width: `${((currentStep - 1) / 3) * 100}%` }}
+              className="absolute top-[18px] left-5 h-0.5 bg-[#0B4A5A] z-0 transition-all duration-300"
+              style={{ width: `calc((100% - 2.5rem) * ${(currentStep - 1) / 3})` }}
             />
 
-            {[
-              { num: 1, label: 'Contact & Destination' },
-              { num: 2, label: 'Trip & Group' },
-              { num: 3, label: 'Preferences' },
-              { num: 4, label: 'Requirements' }
-            ].map((step) => {
+            {STEPS.map((step) => {
               const isDone = currentStep > step.num;
               const isCurrent = currentStep === step.num;
 
@@ -444,24 +560,29 @@ export const DestinationBookingForm: React.FC<DestinationBookingFormProps> = ({
                   key={step.num}
                   onClick={async () => {
                     if (step.num < currentStep) setCurrentStep(step.num);
-                    else await validateStep(currentStep);
+                    else if (step.num > currentStep) await validateStep(currentStep);
                   }}
-                  className={`relative z-10 flex flex-col items-center group cursor-pointer`}
+                  aria-current={isCurrent ? 'step' : undefined}
+                  className="relative z-10 flex flex-col items-center group cursor-pointer focus:outline-none"
                 >
                   <div
-                    className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs transition-all duration-300 ${
+                    className={`w-9 h-9 rounded-full flex items-center justify-center font-semibold text-xs transition-all duration-300 ${
                       isDone
-                        ? 'bg-primary text-white shadow-md'
+                        ? 'bg-[#0B4A5A] text-white shadow-sm'
                         : isCurrent
-                        ? 'bg-primary text-white ring-4 ring-primary/20 shadow-md'
-                        : 'bg-white text-gray-400 border-2 border-gray-300'
+                        ? 'bg-[#0B4A5A] text-white ring-4 ring-[#FDF5E2] shadow-md'
+                        : 'bg-white text-stone-400 border-2 border-stone-200 group-hover:border-[#0B4A5A]/40 group-hover:text-[#0B4A5A]'
                     }`}
                   >
-                    {isDone ? <CheckCircle2 className="w-5 h-5 text-white" /> : step.num}
+                    {isDone ? <CheckCircle2 className="w-4 h-4 text-white" /> : step.num}
                   </div>
                   <span
-                    className={`text-[11px] font-semibold mt-1.5 hidden sm:block ${
-                      isCurrent ? 'text-primary font-bold' : isDone ? 'text-gray-700' : 'text-gray-400'
+                    className={`text-[11px] font-semibold mt-2 hidden sm:block transition-colors ${
+                      isCurrent
+                        ? 'text-[#0D2535]'
+                        : isDone
+                        ? 'text-[#0B4A5A]'
+                        : 'text-stone-400'
                     }`}
                   >
                     {step.label}
@@ -470,128 +591,142 @@ export const DestinationBookingForm: React.FC<DestinationBookingFormProps> = ({
               );
             })}
           </div>
-        </div>
+        </nav>
       </div>
 
       {/* Main Form */}
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" noValidate>
         {/* STEP 1: DESTINATION & CONTACT INFORMATION */}
         {currentStep === 1 && (
           <div className="space-y-6 animate-in fade-in duration-300">
-            <div className="border-b border-gray-150 pb-3 flex items-center gap-2">
-              <MapPin className="w-5 h-5 text-primary" />
-              <h3 className="text-lg font-bold text-gray-900 font-playfair">
-                1. Destination & Contact Information
-              </h3>
+            <div className="flex items-center gap-3 pb-3 border-b border-stone-200/70">
+              <div className="w-10 h-10 rounded-full bg-[#FDF5E2] text-[#0D4A5A] flex items-center justify-center shrink-0">
+                <MapPin className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9A7427]">
+                  Step 1 of 4
+                </p>
+                <h3 className="text-xl font-bold text-[#0D2535] font-playfair leading-snug">
+                  Destination &amp; Contact Information
+                </h3>
+              </div>
             </div>
 
             {/* Destination Selection */}
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-2">
+              <label htmlFor="booking-destination" className={labelClass}>
                 Target Destination <span className="text-red-500">*</span>
               </label>
-              <div className="relative">
-                <select
-                  {...register('destination')}
-                  className={`w-full px-4 py-3 bg-gray-50 border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:bg-white transition-all font-sans ${
-                    errors.destination ? 'border-red-500' : 'border-gray-250'
-                  }`}
-                >
-                  <option value="">-- Select a Destination --</option>
-                  {countries.map((country) => (
-                    <option key={country.id} value={country.name}>
-                      {country.name} {country.region?.name ? `(${country.region.name})` : ''}
-                    </option>
-                  ))}
-                  <option value="Dubai, UAE">Dubai, UAE</option>
-                  <option value="Kenya Safaris">Kenya Safaris</option>
-                  <option value="Tanzania & Zanzibar">Tanzania & Zanzibar</option>
-                  <option value="Uganda Gorilla Trekking">Uganda Gorilla Trekking</option>
-                  <option value="Maldives Luxury">Maldives Luxury</option>
-                  <option value="Egypt & Nile Cruise">Egypt & Nile Cruise</option>
-                  <option value="South Africa">South Africa</option>
-                  <option value="Europe Tour">Europe Tour</option>
-                  <option value="Multiple Destinations / Custom">Multiple Destinations / Custom</option>
-                </select>
-              </div>
-              {errors.destination && (
-                <p className="text-xs text-red-500 mt-1">{errors.destination.message}</p>
-              )}
+              <select
+                id="booking-destination"
+                {...register('destination')}
+                className={`${inputBaseClass} ${errors.destination ? inputErrorClass : ''}`}
+              >
+                <option value="">-- Select a Destination --</option>
+                {countries.map((country) => (
+                  <option key={country.id} value={country.name}>
+                    {country.name} {country.region?.name ? `(${country.region.name})` : ''}
+                  </option>
+                ))}
+                <option value="Dubai, UAE">Dubai, UAE</option>
+                <option value="Kenya Safaris">Kenya Safaris</option>
+                <option value="Tanzania & Zanzibar">Tanzania &amp; Zanzibar</option>
+                <option value="Uganda Gorilla Trekking">Uganda Gorilla Trekking</option>
+                <option value="Maldives Luxury">Maldives Luxury</option>
+                <option value="Egypt & Nile Cruise">Egypt &amp; Nile Cruise</option>
+                <option value="South Africa">South Africa</option>
+                <option value="Europe Tour">Europe Tour</option>
+                <option value="Multiple Destinations / Custom">Multiple Destinations / Custom</option>
+              </select>
+              <FieldError message={errors.destination?.message} />
             </div>
 
             {/* Traveller Personal Info Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               {/* Full Name */}
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-1.5">
+                <label htmlFor="booking-full-name" className={labelClass}>
                   Full Name <span className="text-red-500">*</span>
                 </label>
                 <div className="relative">
-                  <User className="w-4 h-4 text-gray-400 absolute left-3.5 top-3.5" />
+                  <User
+                    className="w-4 h-4 text-stone-400 absolute left-3.5 top-3.5 pointer-events-none"
+                    aria-hidden="true"
+                  />
                   <input
+                    id="booking-full-name"
                     type="text"
+                    autoComplete="name"
                     {...register('full_name')}
                     placeholder="e.g. Sarah Johnson"
-                    className={`w-full pl-10 pr-4 py-3 bg-gray-50 border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:bg-white transition-all ${
-                      errors.full_name ? 'border-red-500' : 'border-gray-250'
-                    }`}
+                    className={`${inputBaseClass} pl-10 ${errors.full_name ? inputErrorClass : ''}`}
                   />
                 </div>
-                {errors.full_name && (
-                  <p className="text-xs text-red-500 mt-1">{errors.full_name.message}</p>
-                )}
+                <FieldError message={errors.full_name?.message} />
               </div>
 
               {/* Email Address */}
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-1.5">
+                <label htmlFor="booking-email" className={labelClass}>
                   Email Address <span className="text-red-500">*</span>
                 </label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 text-gray-400 absolute left-3.5 top-3.5" />
+                  <Mail
+                    className="w-4 h-4 text-stone-400 absolute left-3.5 top-3.5 pointer-events-none"
+                    aria-hidden="true"
+                  />
                   <input
+                    id="booking-email"
                     type="email"
+                    autoComplete="email"
                     {...register('email')}
                     placeholder="sarah@example.com"
-                    className={`w-full pl-10 pr-4 py-3 bg-gray-50 border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:bg-white transition-all ${
-                      errors.email ? 'border-red-500' : 'border-gray-250'
-                    }`}
+                    className={`${inputBaseClass} pl-10 ${errors.email ? inputErrorClass : ''}`}
                   />
                 </div>
-                {errors.email && <p className="text-xs text-red-500 mt-1">{errors.email.message}</p>}
+                <FieldError message={errors.email?.message} />
               </div>
 
               {/* Phone / WhatsApp */}
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-1.5">
+                <label htmlFor="booking-phone" className={labelClass}>
                   Phone / WhatsApp Number <span className="text-red-500">*</span>
                 </label>
                 <div className="relative">
-                  <Phone className="w-4 h-4 text-gray-400 absolute left-3.5 top-3.5" />
+                  <Phone
+                    className="w-4 h-4 text-stone-400 absolute left-3.5 top-3.5 pointer-events-none"
+                    aria-hidden="true"
+                  />
                   <input
+                    id="booking-phone"
                     type="tel"
+                    autoComplete="tel"
                     {...register('phone')}
                     placeholder="+1 (555) 000-0000"
-                    className={`w-full pl-10 pr-4 py-3 bg-gray-50 border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:bg-white transition-all ${
-                      errors.phone ? 'border-red-500' : 'border-gray-250'
-                    }`}
+                    className={`${inputBaseClass} pl-10 ${errors.phone ? inputErrorClass : ''}`}
                   />
                 </div>
-                {errors.phone && <p className="text-xs text-red-500 mt-1">{errors.phone.message}</p>}
+                <FieldError message={errors.phone?.message} />
               </div>
 
               {/* Country of Residence */}
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-1.5">
+                <label htmlFor="booking-residence" className={labelClass}>
                   Country of Residence
                 </label>
                 <div className="relative">
-                  <Globe className="w-4 h-4 text-gray-400 absolute left-3.5 top-3.5" />
+                  <Globe
+                    className="w-4 h-4 text-stone-400 absolute left-3.5 top-3.5 pointer-events-none"
+                    aria-hidden="true"
+                  />
                   <input
+                    id="booking-residence"
                     type="text"
+                    autoComplete="country-name"
                     {...register('country_of_residence')}
                     placeholder="e.g. United States, United Kingdom, Kenya"
-                    className="w-full pl-10 pr-4 py-3 bg-gray-50 border border-gray-250 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:bg-white transition-all"
+                    className={`${inputBaseClass} pl-10`}
                   />
                 </div>
               </div>
@@ -599,20 +734,20 @@ export const DestinationBookingForm: React.FC<DestinationBookingFormProps> = ({
 
             {/* Preferred Contact Method & Best Time */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2">
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-2">
+              <fieldset>
+                <legend className={labelClass}>
                   Preferred Contact Method <span className="text-red-500">*</span>
-                </label>
-                <div className="grid grid-cols-3 gap-3">
+                </legend>
+                <div className="grid grid-cols-3 gap-2.5">
                   {CONTACT_METHODS.map((method) => {
                     const isSelected = watch('preferred_contact_method') === method;
                     return (
                       <label
                         key={method}
-                        className={`flex items-center justify-center p-3 rounded-xl border cursor-pointer transition-all text-xs font-bold ${
+                        className={`flex items-center justify-center py-3 px-2 rounded-xl border cursor-pointer transition-all text-xs font-semibold ${
                           isSelected
-                            ? 'bg-primary/10 border-primary text-primary-dark shadow-2xs'
-                            : 'bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100'
+                            ? 'bg-[#0B4A5A] border-[#0B4A5A] text-white shadow-sm'
+                            : 'bg-[#FAF7F2]/70 border-stone-200 text-[#1F3442] hover:border-[#0B4A5A]/40 hover:bg-white'
                         }`}
                       >
                         <input
@@ -626,15 +761,16 @@ export const DestinationBookingForm: React.FC<DestinationBookingFormProps> = ({
                     );
                   })}
                 </div>
-              </div>
+              </fieldset>
 
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-2">
+                <label htmlFor="booking-best-time" className={labelClass}>
                   Best Time to Contact
                 </label>
                 <select
+                  id="booking-best-time"
                   {...register('best_time_to_contact')}
-                  className="w-full px-4 py-3 bg-gray-50 border border-gray-250 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:bg-white transition-all"
+                  className={inputBaseClass}
                 >
                   {BEST_TIME_TO_CONTACT.map((time) => (
                     <option key={time} value={time}>
@@ -650,30 +786,38 @@ export const DestinationBookingForm: React.FC<DestinationBookingFormProps> = ({
         {/* STEP 2: TRAVEL DETAILS & GROUP */}
         {currentStep === 2 && (
           <div className="space-y-6 animate-in fade-in duration-300">
-            <div className="border-b border-gray-150 pb-3 flex items-center gap-2">
-              <Calendar className="w-5 h-5 text-primary" />
-              <h3 className="text-lg font-bold text-gray-900 font-playfair">
-                2. Travel Dates & Group Composition
-              </h3>
+            <div className="flex items-center gap-3 pb-3 border-b border-stone-200/70">
+              <div className="w-10 h-10 rounded-full bg-[#FDF5E2] text-[#0D4A5A] flex items-center justify-center shrink-0">
+                <Calendar className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9A7427]">
+                  Step 2 of 4
+                </p>
+                <h3 className="text-xl font-bold text-[#0D2535] font-playfair leading-snug">
+                  Travel Dates &amp; Group Composition
+                </h3>
+              </div>
             </div>
 
             {/* Travel Type / Interest */}
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-2">
+            <fieldset>
+              <legend className={labelClass}>
                 Travel Type / Primary Interest <span className="text-red-500">*</span>
-              </label>
+              </legend>
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
                 {TRAVEL_TYPES.map((type) => {
-                  const isSelected = watch('travel_type') === type;
+                  const isSelected = watchTravelType === type;
                   return (
                     <button
                       type="button"
                       key={type}
-                      onClick={() => setValue('travel_type', type)}
+                      onClick={() => setValue('travel_type', type, { shouldValidate: true })}
+                      aria-pressed={isSelected}
                       className={`p-3 rounded-xl border text-xs font-semibold text-center transition-all cursor-pointer ${
                         isSelected
-                          ? 'bg-primary text-white border-primary shadow-2xs font-bold'
-                          : 'bg-gray-50 border-gray-200 text-gray-700 hover:bg-gray-100'
+                          ? 'bg-[#0B4A5A] text-white border-[#0B4A5A] shadow-sm'
+                          : 'bg-[#FAF7F2]/70 border-stone-200 text-[#1F3442] hover:border-[#0B4A5A]/40 hover:bg-white'
                       }`}
                     >
                       {type}
@@ -681,47 +825,44 @@ export const DestinationBookingForm: React.FC<DestinationBookingFormProps> = ({
                   );
                 })}
               </div>
-              {errors.travel_type && (
-                <p className="text-xs text-red-500 mt-1">{errors.travel_type.message}</p>
-              )}
-            </div>
+              <FieldError message={errors.travel_type?.message} />
+            </fieldset>
 
             {/* Dates & Flexibility Grid */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-1.5">
-                  Preferred Travel Start Date <span className="text-red-500">*</span>
+                <label htmlFor="booking-start-date" className={labelClass}>
+                  Preferred Start Date <span className="text-red-500">*</span>
                 </label>
                 <input
+                  id="booking-start-date"
                   type="date"
                   {...register('start_date')}
-                  className={`w-full px-4 py-3 bg-gray-50 border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:bg-white transition-all ${
-                    errors.start_date ? 'border-red-500' : 'border-gray-250'
-                  }`}
+                  className={`${inputBaseClass} ${errors.start_date ? inputErrorClass : ''}`}
                 />
-                {errors.start_date && (
-                  <p className="text-xs text-red-500 mt-1">{errors.start_date.message}</p>
-                )}
+                <FieldError message={errors.start_date?.message} />
               </div>
 
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-1.5">
-                  Preferred Return Date (Optional)
+                <label htmlFor="booking-return-date" className={labelClass}>
+                  Preferred Return Date
                 </label>
                 <input
+                  id="booking-return-date"
                   type="date"
                   {...register('return_date')}
-                  className="w-full px-4 py-3 bg-gray-50 border border-gray-250 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:bg-white transition-all"
+                  className={inputBaseClass}
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-1.5">
+                <label htmlFor="booking-date-flexibility" className={labelClass}>
                   Date Flexibility
                 </label>
                 <select
+                  id="booking-date-flexibility"
                   {...register('date_flexibility')}
-                  className="w-full px-4 py-3 bg-gray-50 border border-gray-250 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:bg-white transition-all"
+                  className={inputBaseClass}
                 >
                   {DATE_FLEXIBILITY_OPTIONS.map((opt) => (
                     <option key={opt} value={opt}>
@@ -733,87 +874,98 @@ export const DestinationBookingForm: React.FC<DestinationBookingFormProps> = ({
             </div>
 
             {/* Duration / Nights */}
-            <div className="w-full md:w-1/3">
-              <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-1.5">
-                Number of Nights (e.g., 7 Nights)
+            <div className="w-full md:w-1/2">
+              <label htmlFor="booking-nights" className={labelClass}>
+                Preferred Duration (e.g., 7 Nights)
               </label>
               <input
+                id="booking-nights"
                 type="text"
                 {...register('number_of_nights')}
                 placeholder="e.g. 7 Nights"
-                className="w-full px-4 py-3 bg-gray-50 border border-gray-250 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:bg-white transition-all"
+                className={inputBaseClass}
               />
             </div>
 
             {/* Group Composition Section */}
-            <div className="bg-gray-50 p-5 rounded-2xl border border-gray-200/80 space-y-4">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-gray-800 flex items-center gap-1.5">
-                <Users className="w-4 h-4 text-primary" /> Group Members & Room Requirements
+            <div className="bg-[#FAF7F2] p-5 sm:p-6 rounded-2xl border border-stone-200/80 space-y-4">
+              <h4 className="text-xs font-bold uppercase tracking-[0.16em] text-[#0D2535] flex items-center gap-2">
+                <Users className="w-4 h-4 text-[#0D4A5A]" aria-hidden="true" />
+                <span>Group Members &amp; Room Requirements</span>
               </h4>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                {/* Adults */}
                 <div>
-                  <label className="block text-xs font-bold text-gray-600 mb-1">
+                  <label htmlFor="booking-adults" className="block text-xs font-semibold text-[#1F3442] mb-1.5">
                     Adults (18+) <span className="text-red-500">*</span>
                   </label>
                   <input
+                    id="booking-adults"
                     type="number"
                     min="1"
                     max="50"
                     {...register('adults', { valueAsNumber: true })}
-                    className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm font-bold text-gray-900 text-center"
+                    className={`w-full px-3 py-2.5 bg-white border rounded-xl text-sm font-semibold text-[#0D2535] text-center focus:outline-none focus:ring-2 focus:ring-[#0B4A5A]/20 focus:border-[#0B4A5A] ${
+                      errors.adults ? 'border-red-400' : 'border-stone-200'
+                    }`}
                   />
+                  <FieldError message={errors.adults?.message} />
                 </div>
 
-                {/* Children */}
                 <div>
-                  <label className="block text-xs font-bold text-gray-600 mb-1">Children (2-12)</label>
+                  <label htmlFor="booking-children" className="block text-xs font-semibold text-[#1F3442] mb-1.5">
+                    Children (2–12)
+                  </label>
                   <input
+                    id="booking-children"
                     type="number"
                     min="0"
                     max="20"
                     {...register('children', { valueAsNumber: true })}
-                    className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm font-bold text-gray-900 text-center"
+                    className="w-full px-3 py-2.5 bg-white border border-stone-200 rounded-xl text-sm font-semibold text-[#0D2535] text-center focus:outline-none focus:ring-2 focus:ring-[#0B4A5A]/20 focus:border-[#0B4A5A]"
                   />
                 </div>
 
-                {/* Infants */}
                 <div>
-                  <label className="block text-xs font-bold text-gray-600 mb-1">Infants (0-2)</label>
+                  <label htmlFor="booking-infants" className="block text-xs font-semibold text-[#1F3442] mb-1.5">
+                    Infants (0–2)
+                  </label>
                   <input
+                    id="booking-infants"
                     type="number"
                     min="0"
                     max="10"
                     {...register('infants', { valueAsNumber: true })}
-                    className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm font-bold text-gray-900 text-center"
+                    className="w-full px-3 py-2.5 bg-white border border-stone-200 rounded-xl text-sm font-semibold text-[#0D2535] text-center focus:outline-none focus:ring-2 focus:ring-[#0B4A5A]/20 focus:border-[#0B4A5A]"
                   />
                 </div>
 
-                {/* Rooms Required */}
                 <div>
-                  <label className="block text-xs font-bold text-gray-600 mb-1">Rooms Needed</label>
+                  <label htmlFor="booking-rooms" className="block text-xs font-semibold text-[#1F3442] mb-1.5">
+                    Rooms Needed
+                  </label>
                   <input
+                    id="booking-rooms"
                     type="number"
                     min="1"
                     max="20"
                     {...register('rooms_required', { valueAsNumber: true })}
-                    className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm font-bold text-gray-900 text-center"
+                    className="w-full px-3 py-2.5 bg-white border border-stone-200 rounded-xl text-sm font-semibold text-[#0D2535] text-center focus:outline-none focus:ring-2 focus:ring-[#0B4A5A]/20 focus:border-[#0B4A5A]"
                   />
                 </div>
               </div>
 
-              {/* Children's Ages input if children > 0 */}
               {watchChildren > 0 && (
                 <div className="pt-2">
-                  <label className="block text-xs font-bold text-gray-600 mb-1">
+                  <label htmlFor="booking-children-ages" className="block text-xs font-semibold text-[#1F3442] mb-1.5">
                     Children&apos;s Ages (Comma separated)
                   </label>
                   <input
+                    id="booking-children-ages"
                     type="text"
                     {...register('children_ages')}
                     placeholder="e.g. 5, 8, 11"
-                    className="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                    className="w-full px-4 py-2.5 bg-white border border-stone-200 rounded-xl text-sm text-[#0F2937] focus:outline-none focus:ring-2 focus:ring-[#0B4A5A]/20 focus:border-[#0B4A5A]"
                   />
                 </div>
               )}
@@ -824,22 +976,30 @@ export const DestinationBookingForm: React.FC<DestinationBookingFormProps> = ({
         {/* STEP 3: PREFERENCES & BUDGET */}
         {currentStep === 3 && (
           <div className="space-y-6 animate-in fade-in duration-300">
-            <div className="border-b border-gray-150 pb-3 flex items-center gap-2">
-              <Building className="w-5 h-5 text-primary" />
-              <h3 className="text-lg font-bold text-gray-900 font-playfair">
-                3. Accommodation, Flights & Budget Preferences
-              </h3>
+            <div className="flex items-center gap-3 pb-3 border-b border-stone-200/70">
+              <div className="w-10 h-10 rounded-full bg-[#FDF5E2] text-[#0D4A5A] flex items-center justify-center shrink-0">
+                <Building className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9A7427]">
+                  Step 3 of 4
+                </p>
+                <h3 className="text-xl font-bold text-[#0D2535] font-playfair leading-snug">
+                  Accommodation, Flights &amp; Budget Preferences
+                </h3>
+              </div>
             </div>
 
             {/* Accommodation Category & Room Preference */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-1.5">
-                  Accommodation Category
+                <label htmlFor="booking-accommodation" className={labelClass}>
+                  Accommodation Style
                 </label>
                 <select
+                  id="booking-accommodation"
                   {...register('accommodation_category')}
-                  className="w-full px-4 py-3 bg-gray-50 border border-gray-250 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:bg-white transition-all"
+                  className={inputBaseClass}
                 >
                   {ACCOMMODATION_CATEGORIES.map((cat) => (
                     <option key={cat} value={cat}>
@@ -850,12 +1010,13 @@ export const DestinationBookingForm: React.FC<DestinationBookingFormProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-1.5">
+                <label htmlFor="booking-room-preference" className={labelClass}>
                   Room Preference
                 </label>
                 <select
+                  id="booking-room-preference"
                   {...register('room_preference')}
-                  className="w-full px-4 py-3 bg-gray-50 border border-gray-250 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:bg-white transition-all"
+                  className={inputBaseClass}
                 >
                   {ROOM_PREFERENCES.map((room) => (
                     <option key={room} value={room}>
@@ -866,12 +1027,13 @@ export const DestinationBookingForm: React.FC<DestinationBookingFormProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-1.5">
-                  Meal Plan Preference
+                <label htmlFor="booking-meal-plan" className={labelClass}>
+                  Meal Plan
                 </label>
                 <select
+                  id="booking-meal-plan"
                   {...register('meal_plan')}
-                  className="w-full px-4 py-3 bg-gray-50 border border-gray-250 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:bg-white transition-all"
+                  className={inputBaseClass}
                 >
                   {MEAL_PLANS.map((plan) => (
                     <option key={plan} value={plan}>
@@ -883,23 +1045,26 @@ export const DestinationBookingForm: React.FC<DestinationBookingFormProps> = ({
             </div>
 
             {/* Budget Range Section */}
-            <div className="bg-emerald-50/60 p-5 rounded-2xl border border-emerald-200/80">
-              <label className="block text-xs font-bold uppercase tracking-wider text-emerald-900 mb-2 flex items-center gap-1.5">
-                <DollarSign className="w-4 h-4 text-emerald-600" /> Estimated Budget Per Person{' '}
-                <span className="text-red-500">*</span>
-              </label>
+            <fieldset className="bg-[#FAF7F2] p-5 sm:p-6 rounded-2xl border border-[#B78B32]/25">
+              <legend className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#9A7427] mb-3 flex items-center gap-1.5">
+                <DollarSign className="w-4 h-4 text-[#B78B32]" aria-hidden="true" />
+                <span>
+                  Estimated Budget Per Person <span className="text-red-500">*</span>
+                </span>
+              </legend>
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
                 {BUDGET_RANGES.map((bRange) => {
-                  const isSelected = watch('budget_per_person') === bRange;
+                  const isSelected = watchBudget === bRange;
                   return (
                     <button
                       type="button"
                       key={bRange}
-                      onClick={() => setValue('budget_per_person', bRange)}
+                      onClick={() => setValue('budget_per_person', bRange, { shouldValidate: true })}
+                      aria-pressed={isSelected}
                       className={`p-3 rounded-xl border text-xs font-semibold text-center transition-all cursor-pointer ${
                         isSelected
-                          ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs font-bold'
-                          : 'bg-white border-emerald-200 text-gray-700 hover:bg-emerald-100/50'
+                          ? 'bg-[#0B4A5A] text-white border-[#0B4A5A] shadow-sm'
+                          : 'bg-white border-stone-200 text-[#1F3442] hover:border-[#0B4A5A]/40'
                       }`}
                     >
                       {bRange}
@@ -907,25 +1072,21 @@ export const DestinationBookingForm: React.FC<DestinationBookingFormProps> = ({
                   );
                 })}
               </div>
-              {errors.budget_per_person && (
-                <p className="text-xs text-red-500 mt-2">{errors.budget_per_person.message}</p>
-              )}
-            </div>
+              <FieldError message={errors.budget_per_person?.message} />
+            </fieldset>
 
             {/* Custom Itinerary & Preferred Package */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-1.5">
-                  Interested in a Customized Itinerary?
-                </label>
-                <div className="flex items-center gap-4">
+              <fieldset>
+                <legend className={labelClass}>Interested in a Customized Itinerary?</legend>
+                <div className="flex items-center gap-3">
                   {['Yes', 'No'].map((opt) => (
                     <label
                       key={opt}
-                      className={`flex-1 py-2.5 px-4 rounded-xl border text-xs font-bold text-center cursor-pointer transition-all ${
+                      className={`flex-1 py-2.5 px-4 rounded-xl border text-xs font-semibold text-center cursor-pointer transition-all ${
                         watch('interested_in_custom_itinerary') === opt
-                          ? 'bg-primary/10 border-primary text-primary-dark'
-                          : 'bg-gray-50 border-gray-250 text-gray-600'
+                          ? 'bg-[#0B4A5A] border-[#0B4A5A] text-white shadow-sm'
+                          : 'bg-[#FAF7F2]/70 border-stone-200 text-[#1F3442] hover:border-[#0B4A5A]/40'
                       }`}
                     >
                       <input
@@ -934,24 +1095,22 @@ export const DestinationBookingForm: React.FC<DestinationBookingFormProps> = ({
                         {...register('interested_in_custom_itinerary')}
                         className="sr-only"
                       />
-                      <span>{opt === 'Yes' ? 'Yes, Custom Itinerary' : 'No, Standard Package'}</span>
+                      <span>{opt === 'Yes' ? 'Yes, Custom Itinerary' : 'Standard Package'}</span>
                     </label>
                   ))}
                 </div>
-              </div>
+              </fieldset>
 
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-1.5">
-                  Do you already have a preferred package?
-                </label>
-                <div className="flex items-center gap-4">
+              <fieldset>
+                <legend className={labelClass}>Already Have a Preferred Package?</legend>
+                <div className="flex items-center gap-3">
                   {['Yes', 'No'].map((opt) => (
                     <label
                       key={opt}
-                      className={`flex-1 py-2.5 px-4 rounded-xl border text-xs font-bold text-center cursor-pointer transition-all ${
+                      className={`flex-1 py-2.5 px-4 rounded-xl border text-xs font-semibold text-center cursor-pointer transition-all ${
                         watchHasPackage === opt
-                          ? 'bg-primary/10 border-primary text-primary-dark'
-                          : 'bg-gray-50 border-gray-250 text-gray-600'
+                          ? 'bg-[#0B4A5A] border-[#0B4A5A] text-white shadow-sm'
+                          : 'bg-[#FAF7F2]/70 border-stone-200 text-[#1F3442] hover:border-[#0B4A5A]/40'
                       }`}
                     >
                       <input
@@ -964,35 +1123,40 @@ export const DestinationBookingForm: React.FC<DestinationBookingFormProps> = ({
                     </label>
                   ))}
                 </div>
-              </div>
+              </fieldset>
             </div>
 
             {watchHasPackage === 'Yes' && (
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-1.5">
+                <label htmlFor="booking-preferred-package" className={labelClass}>
                   Preferred Package Name or Link
                 </label>
                 <input
+                  id="booking-preferred-package"
                   type="text"
                   {...register('preferred_package_name')}
-                  placeholder="e.g. 7-Day Dubai Discovery Experience"
-                  className="w-full px-4 py-3 bg-gray-50 border border-gray-250 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:bg-white"
+                  placeholder="e.g. 5-Day Rwanda Gorilla & Golden Monkey Trek"
+                  className={inputBaseClass}
                 />
               </div>
             )}
 
             {/* Flights & Transportation */}
-            <div className="bg-gray-50 p-5 rounded-2xl border border-gray-200 space-y-4">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-gray-800 flex items-center gap-1.5">
-                <Plane className="w-4 h-4 text-primary" /> Flights & Local Transportation
+            <div className="bg-[#FAF7F2] p-5 sm:p-6 rounded-2xl border border-stone-200/80 space-y-4">
+              <h4 className="text-xs font-bold uppercase tracking-[0.16em] text-[#0D2535] flex items-center gap-2">
+                <Plane className="w-4 h-4 text-[#0D4A5A]" aria-hidden="true" />
+                <span>Flights &amp; Local Transportation</span>
               </h4>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Do you need flights?</label>
+                  <label htmlFor="booking-need-flights" className="block text-xs font-semibold text-[#1F3442] mb-1.5">
+                    Do you need flights?
+                  </label>
                   <select
+                    id="booking-need-flights"
                     {...register('need_flights')}
-                    className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm"
+                    className="w-full px-3.5 py-2.5 bg-white border border-stone-200 rounded-xl text-sm text-[#0F2937] focus:outline-none focus:ring-2 focus:ring-[#0B4A5A]/20 focus:border-[#0B4A5A]"
                   >
                     {FLIGHT_OPTIONS.map((fOpt) => (
                       <option key={fOpt} value={fOpt}>
@@ -1005,20 +1169,26 @@ export const DestinationBookingForm: React.FC<DestinationBookingFormProps> = ({
                 {watchNeedFlights === 'Yes' && (
                   <>
                     <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1">Departure Airport / City</label>
+                      <label htmlFor="booking-departure-city" className="block text-xs font-semibold text-[#1F3442] mb-1.5">
+                        Departure Airport / City
+                      </label>
                       <input
+                        id="booking-departure-city"
                         type="text"
                         {...register('departure_city')}
                         placeholder="e.g. London LHR, New York JFK"
-                        className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm"
+                        className="w-full px-3.5 py-2.5 bg-white border border-stone-200 rounded-xl text-sm text-[#0F2937] focus:outline-none focus:ring-2 focus:ring-[#0B4A5A]/20 focus:border-[#0B4A5A]"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1">Preferred Cabin</label>
+                      <label htmlFor="booking-cabin" className="block text-xs font-semibold text-[#1F3442] mb-1.5">
+                        Preferred Cabin
+                      </label>
                       <select
+                        id="booking-cabin"
                         {...register('preferred_cabin')}
-                        className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm"
+                        className="w-full px-3.5 py-2.5 bg-white border border-stone-200 rounded-xl text-sm text-[#0F2937] focus:outline-none focus:ring-2 focus:ring-[#0B4A5A]/20 focus:border-[#0B4A5A]"
                       >
                         {CABIN_CLASSES.map((cab) => (
                           <option key={cab} value={cab}>
@@ -1031,14 +1201,17 @@ export const DestinationBookingForm: React.FC<DestinationBookingFormProps> = ({
                 )}
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Airport Transfers Required?</label>
+                  <label htmlFor="booking-transfers" className="block text-xs font-semibold text-[#1F3442] mb-1.5">
+                    Airport Transfers Required?
+                  </label>
                   <select
+                    id="booking-transfers"
                     {...register('need_transfers')}
-                    className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm"
+                    className="w-full px-3.5 py-2.5 bg-white border border-stone-200 rounded-xl text-sm text-[#0F2937] focus:outline-none focus:ring-2 focus:ring-[#0B4A5A]/20 focus:border-[#0B4A5A]"
                   >
-                    <option value="Yes">Yes, Both Arrival & Departure</option>
+                    <option value="Yes">Yes, Both Arrival &amp; Departure</option>
                     <option value="Arrival Only">Arrival Only</option>
                     <option value="Departure Only">Departure Only</option>
                     <option value="No">No, I will manage</option>
@@ -1046,10 +1219,13 @@ export const DestinationBookingForm: React.FC<DestinationBookingFormProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Trip Ground Transport</label>
+                  <label htmlFor="booking-ground-transport" className="block text-xs font-semibold text-[#1F3442] mb-1.5">
+                    Trip Ground Transport
+                  </label>
                   <select
+                    id="booking-ground-transport"
                     {...register('transportation_during_trip')}
-                    className="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm"
+                    className="w-full px-3.5 py-2.5 bg-white border border-stone-200 rounded-xl text-sm text-[#0F2937] focus:outline-none focus:ring-2 focus:ring-[#0B4A5A]/20 focus:border-[#0B4A5A]"
                   >
                     {TRANSPORT_OPTIONS.map((tOpt) => (
                       <option key={tOpt} value={tOpt}>
@@ -1066,19 +1242,26 @@ export const DestinationBookingForm: React.FC<DestinationBookingFormProps> = ({
         {/* STEP 4: EXPERIENCES, SPECIAL REQUIREMENTS & FINAL SUBMIT */}
         {currentStep === 4 && (
           <div className="space-y-6 animate-in fade-in duration-300">
-            <div className="border-b border-gray-150 pb-3 flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-primary" />
-              <h3 className="text-lg font-bold text-gray-900 font-playfair">
-                4. Experiences, Special Requests & Submission
-              </h3>
+            <div className="flex items-center gap-3 pb-3 border-b border-stone-200/70">
+              <div className="w-10 h-10 rounded-full bg-[#FDF5E2] text-[#0D4A5A] flex items-center justify-center shrink-0">
+                <Sparkles className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9A7427]">
+                  Step 4 of 4
+                </p>
+                <h3 className="text-xl font-bold text-[#0D2535] font-playfair leading-snug">
+                  Experiences, Special Requests &amp; Submission
+                </h3>
+              </div>
             </div>
 
             {/* Experiences & Activities Checkboxes */}
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-2">
-                Experiences & Activities You Wish to Include (Select multiple)
-              </label>
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+            <fieldset>
+              <legend className={labelClass}>
+                Experiences &amp; Activities to Include (Select multiple)
+              </legend>
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
                 {EXPERIENCE_ACTIVITIES.map((act) => {
                   const isChecked = watchSelectedActivities.includes(act);
                   return (
@@ -1086,35 +1269,39 @@ export const DestinationBookingForm: React.FC<DestinationBookingFormProps> = ({
                       type="button"
                       key={act}
                       onClick={() => toggleActivity(act)}
-                      className={`px-3 py-2 rounded-xl text-xs font-semibold border flex items-center gap-2 transition-all cursor-pointer ${
+                      aria-pressed={isChecked}
+                      className={`px-3 py-2.5 rounded-xl text-xs font-semibold border flex items-center gap-2 transition-all cursor-pointer text-left ${
                         isChecked
-                          ? 'bg-primary/15 border-primary text-primary-dark font-bold'
-                          : 'bg-gray-50 border-gray-200 text-gray-700 hover:bg-gray-100'
+                          ? 'bg-[#0B4A5A]/10 border-[#0B4A5A] text-[#0D2535]'
+                          : 'bg-[#FAF7F2]/70 border-stone-200 text-[#4A5568] hover:border-[#0B4A5A]/40 hover:bg-white'
                       }`}
                     >
-                      <div
-                        className={`w-3.5 h-3.5 rounded flex items-center justify-center border ${
-                          isChecked ? 'bg-primary border-primary text-white' : 'border-gray-400 bg-white'
+                      <span
+                        className={`w-4 h-4 rounded flex items-center justify-center border shrink-0 transition-colors ${
+                          isChecked
+                            ? 'bg-[#0B4A5A] border-[#0B4A5A] text-white'
+                            : 'border-stone-300 bg-white'
                         }`}
                       >
-                        {isChecked && <CheckCircle2 className="w-3 h-3" />}
-                      </div>
+                        {isChecked && <CheckCircle2 className="w-3 h-3" aria-hidden="true" />}
+                      </span>
                       <span className="truncate">{act}</span>
                     </button>
                   );
                 })}
               </div>
-            </div>
+            </fieldset>
 
             {/* Special Occasion & Dietary */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-1.5">
+                <label htmlFor="booking-special-occasion" className={labelClass}>
                   Special Occasion
                 </label>
                 <select
+                  id="booking-special-occasion"
                   {...register('special_occasion')}
-                  className="w-full px-4 py-3 bg-gray-50 border border-gray-250 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:bg-white"
+                  className={inputBaseClass}
                 >
                   {SPECIAL_OCCASIONS.map((occ) => (
                     <option key={occ} value={occ}>
@@ -1125,14 +1312,15 @@ export const DestinationBookingForm: React.FC<DestinationBookingFormProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-1.5">
+                <label htmlFor="booking-dietary" className={labelClass}>
                   Dietary Requirements / Allergies
                 </label>
                 <input
+                  id="booking-dietary"
                   type="text"
                   {...register('dietary_requirements')}
-                  placeholder="e.g. Vegetarian, Halal, Gluten-Free, Peanut Allergy"
-                  className="w-full px-4 py-3 bg-gray-50 border border-gray-250 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:bg-white"
+                  placeholder="e.g. Vegetarian, Halal, Gluten-Free"
+                  className={inputBaseClass}
                 />
               </div>
             </div>
@@ -1140,12 +1328,13 @@ export const DestinationBookingForm: React.FC<DestinationBookingFormProps> = ({
             {/* Lead Source & Timeframe */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-1.5">
-                  How did you hear about us?
+                <label htmlFor="booking-lead-source" className={labelClass}>
+                  How Did You Hear About Us?
                 </label>
                 <select
+                  id="booking-lead-source"
                   {...register('lead_source')}
-                  className="w-full px-4 py-3 bg-gray-50 border border-gray-250 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:bg-white"
+                  className={inputBaseClass}
                 >
                   {LEAD_SOURCES.map((src) => (
                     <option key={src} value={src}>
@@ -1156,12 +1345,13 @@ export const DestinationBookingForm: React.FC<DestinationBookingFormProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-1.5">
-                  How soon are you planning to travel?
+                <label htmlFor="booking-timeframe" className={labelClass}>
+                  How Soon Are You Planning to Travel?
                 </label>
                 <select
+                  id="booking-timeframe"
                   {...register('travel_timeframe')}
-                  className="w-full px-4 py-3 bg-gray-50 border border-gray-250 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:bg-white"
+                  className={inputBaseClass}
                 >
                   {TRAVEL_TIMEFRAMES.map((tf) => (
                     <option key={tf} value={tf}>
@@ -1174,64 +1364,76 @@ export const DestinationBookingForm: React.FC<DestinationBookingFormProps> = ({
 
             {/* Message / Additional Information */}
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-1.5">
+              <label htmlFor="booking-message" className={labelClass}>
                 Additional Information / Specific Notes <span className="text-red-500">*</span>
               </label>
               <textarea
+                id="booking-message"
                 rows={4}
                 {...register('message')}
-                placeholder="Tell us more about your ideal trip, preferred pace, must-see places, or any special requests..."
-                className={`w-full p-4 bg-gray-50 border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:bg-white transition-all ${
-                  errors.message ? 'border-red-500' : 'border-gray-250'
-                }`}
+                placeholder="Tell us about your ideal trip, preferred pace, must-see parks or lodges, or any special requests..."
+                className={`${inputBaseClass} p-4 ${errors.message ? inputErrorClass : ''}`}
               />
-              {errors.message && <p className="text-xs text-red-500 mt-1">{errors.message.message}</p>}
+              <FieldError message={errors.message?.message} />
             </div>
 
             {/* File Upload (Optional) */}
-            <div className="bg-gray-50 p-4 rounded-xl border border-dashed border-gray-300">
-              <label className="block text-xs font-bold text-gray-700 mb-1 flex items-center gap-1.5">
-                <Upload className="w-4 h-4 text-primary" /> Upload Documents / Itinerary Draft (Optional)
+            <div className="bg-[#FAF7F2] p-4 sm:p-5 rounded-2xl border border-dashed border-stone-300">
+              <label
+                htmlFor="booking-file-upload"
+                className="text-xs font-semibold text-[#0D2535] mb-2 flex items-center gap-2"
+              >
+                <Upload className="w-4 h-4 text-[#0D4A5A]" aria-hidden="true" />
+                <span>Upload Documents / Itinerary Draft (Optional)</span>
               </label>
               <input
+                id="booking-file-upload"
                 type="file"
                 onChange={(e) => {
                   if (e.target.files && e.target.files[0]) {
                     setUploadedFile(e.target.files[0]);
                   }
                 }}
-                className="text-xs text-gray-600 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-primary/10 file:text-primary-dark hover:file:bg-primary/20 cursor-pointer"
+                className="text-xs text-[#4A5568] file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-[#FDF5E2] file:text-[#0D4A5A] hover:file:bg-[#f7e9c7] cursor-pointer"
               />
               {uploadedFile && (
-                <p className="text-xs text-emerald-600 font-semibold mt-1">
+                <p className="text-xs text-[#0B4A5A] font-semibold mt-2">
                   Selected file: {uploadedFile.name}
                 </p>
               )}
             </div>
 
             {/* Privacy & Marketing Consents */}
-            <div className="space-y-3 pt-2">
-              <label className="flex items-start gap-2.5 cursor-pointer">
+            <div className="space-y-3 pt-1">
+              <label className="flex items-start gap-3 cursor-pointer">
                 <input
                   type="checkbox"
                   {...register('privacy_consent')}
-                  className="mt-0.5 rounded text-primary focus:ring-primary h-4 w-4"
+                  className="mt-0.5 rounded border-stone-300 text-[#0B4A5A] focus:ring-[#0B4A5A] h-4 w-4 accent-[#0B4A5A]"
                 />
-                <span className="text-xs text-gray-600 leading-normal">
-                  I agree to the <a href="/privacy-policy" className="text-primary font-bold hover:underline" target="_blank">Privacy Policy</a> and consent to Allbound Vacations processing my details to plan and manage my trip inquiry. <span className="text-red-500">*</span>
+                <span className="text-xs text-[#4A5568] leading-relaxed">
+                  I agree to the{' '}
+                  <a
+                    href="/privacy-policy"
+                    className="text-[#0B4A5A] font-semibold underline underline-offset-2 hover:text-[#083A47]"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Privacy Policy
+                  </a>{' '}
+                  and consent to Allbound Vacations processing my details to plan and manage my trip inquiry.{' '}
+                  <span className="text-red-500">*</span>
                 </span>
               </label>
-              {errors.privacy_consent && (
-                <p className="text-xs text-red-500">{errors.privacy_consent.message}</p>
-              )}
+              <FieldError message={errors.privacy_consent?.message} />
 
-              <label className="flex items-start gap-2.5 cursor-pointer">
+              <label className="flex items-start gap-3 cursor-pointer">
                 <input
                   type="checkbox"
                   {...register('marketing_consent')}
-                  className="mt-0.5 rounded text-primary focus:ring-primary h-4 w-4"
+                  className="mt-0.5 rounded border-stone-300 text-[#0B4A5A] focus:ring-[#0B4A5A] h-4 w-4 accent-[#0B4A5A]"
                 />
-                <span className="text-xs text-gray-600 leading-normal">
+                <span className="text-xs text-[#4A5568] leading-relaxed">
                   Send me exclusive destination travel deals, seasonal discounts, and newsletter inspiration. (Optional)
                 </span>
               </label>
@@ -1240,14 +1442,15 @@ export const DestinationBookingForm: React.FC<DestinationBookingFormProps> = ({
         )}
 
         {/* STEP NAVIGATION BUTTONS */}
-        <div className="flex items-center justify-between pt-6 border-t border-gray-150">
+        <div className="flex items-center justify-between pt-6 border-t border-stone-200/80 gap-4">
           {currentStep > 1 ? (
             <button
               type="button"
               onClick={() => setCurrentStep((prev) => Math.max(prev - 1, 1))}
-              className="inline-flex items-center gap-1.5 px-6 py-3 bg-gray-100 text-gray-700 font-bold text-xs rounded-xl hover:bg-gray-200 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-5 py-3 bg-[#FAF7F2] border border-stone-200 text-[#1F3442] font-semibold text-xs sm:text-sm rounded-full hover:bg-stone-100 transition-colors cursor-pointer"
             >
-              <ChevronLeft className="w-4 h-4" /> Previous
+              <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+              <span>Previous</span>
             </button>
           ) : (
             <div />
@@ -1257,19 +1460,21 @@ export const DestinationBookingForm: React.FC<DestinationBookingFormProps> = ({
             <button
               type="button"
               onClick={() => validateStep(currentStep)}
-              className="inline-flex items-center gap-1.5 px-8 py-3.5 bg-primary text-white font-bold text-sm rounded-xl shadow-md hover:bg-primary-dark transition-all duration-200 active:scale-95 cursor-pointer"
+              className="inline-flex items-center gap-2 px-7 py-3.5 bg-[#0B4A5A] hover:bg-[#083A47] text-white font-semibold text-sm rounded-full shadow-[0_8px_20px_-4px_rgba(11,74,90,0.35)] hover:shadow-[0_12px_24px_-4px_rgba(11,74,90,0.45)] transition-all duration-200 active:scale-[0.98] cursor-pointer"
             >
-              <span>Next Step</span>
-              <ChevronRight className="w-4 h-4" />
+              <span>Continue</span>
+              <ChevronRight className="w-4 h-4" aria-hidden="true" />
             </button>
           ) : (
             <button
               type="submit"
               disabled={isSubmitting || inquiryMutation.isPending}
-              className="inline-flex items-center gap-2 px-10 py-4 bg-emerald-600 text-white font-bold text-base rounded-xl shadow-lg hover:bg-emerald-700 transition-all duration-200 active:scale-95 cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-2.5 px-8 py-3.5 bg-[#0B4A5A] hover:bg-[#083A47] text-white font-semibold text-sm sm:text-base rounded-full shadow-[0_8px_20px_-4px_rgba(11,74,90,0.35)] hover:shadow-[0_12px_24px_-4px_rgba(11,74,90,0.45)] transition-all duration-200 active:scale-[0.98] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              <Send className="w-5 h-5" />
-              <span>{inquiryMutation.isPending ? 'Submitting Inquiry...' : 'Submit Destination Inquiry'}</span>
+              <Send className="w-4 h-4" aria-hidden="true" />
+              <span>
+                {inquiryMutation.isPending ? 'Submitting Inquiry...' : 'Submit Destination Inquiry'}
+              </span>
             </button>
           )}
         </div>

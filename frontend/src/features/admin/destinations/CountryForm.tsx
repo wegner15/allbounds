@@ -317,7 +317,27 @@ const CountryForm: React.FC<CountryFormProps> = ({ countryData, isEdit = false }
     );
   }
 
-  const handleFormSubmit = handleSubmit(onSubmit);
+  const handleFormSubmit = handleSubmit(onSubmit, (validationErrors) => {
+    const messages: string[] = [];
+    const collectErrors = (errObj: unknown, prefix = '') => {
+      if (!errObj || typeof errObj !== 'object') return;
+      if ('message' in errObj && typeof (errObj as { message?: unknown }).message === 'string') {
+        const msg = (errObj as { message: string }).message;
+        messages.push(prefix ? `${prefix}: ${msg}` : msg);
+        return;
+      }
+      for (const [key, val] of Object.entries(errObj)) {
+        if (key === 'ref') continue;
+        collectErrors(val, prefix ? `${prefix}.${key}` : key);
+      }
+    };
+    collectErrors(validationErrors);
+    setServerError(
+      messages.length > 0
+        ? `Please fix the following validation errors before saving: ${messages.join(' | ')}`
+        : 'Please check all tabs for validation errors before saving.'
+    );
+  });
 
   const tabs: { id: TabType; label: string; icon: string; count?: number }[] = [
     { id: 'basic', label: 'Basic Details', icon: '📝' },
@@ -547,27 +567,33 @@ const CountryForm: React.FC<CountryFormProps> = ({ countryData, isEdit = false }
                     {/* Scenic Background Image */}
                     <div className="sm:col-span-6">
                       <FormGroup>
-                        <div className="flex items-center justify-between mb-1">
-                          <span className="block text-sm font-medium text-gray-700">
-                            Scenic Backdrop Image
-                          </span>
-                          {watch('why_visit_config.background_image_id') && (
-                            <button
-                              type="button"
-                              onClick={() => setValue('why_visit_config.background_image_id', '', { shouldDirty: true })}
-                              className="text-xs font-medium text-red-600 hover:text-red-700"
-                            >
-                              Remove Image
-                            </button>
+                        <Controller
+                          name="why_visit_config.background_image_id"
+                          control={control}
+                          render={({ field: bgField }) => (
+                            <>
+                              <div className="flex items-center justify-between mb-1">
+                                <span className="block text-sm font-medium text-gray-700">
+                                  Scenic Backdrop Image
+                                </span>
+                                {bgField.value && (
+                                  <button
+                                    type="button"
+                                    onClick={() => bgField.onChange('')}
+                                    className="text-xs font-medium text-red-600 hover:text-red-700"
+                                  >
+                                    Remove Image
+                                  </button>
+                                )}
+                              </div>
+                              <ImageSelector
+                                initialImageId={bgField.value || ''}
+                                onImageSelected={(imageId) => bgField.onChange(imageId)}
+                                label=""
+                                helperText="Wide scenic photo shown behind the Why Visit section header (fades into the warm cream background). Falls back to the country cover image if unset."
+                              />
+                            </>
                           )}
-                        </div>
-                        <ImageSelector
-                          initialImageId={watch('why_visit_config.background_image_id') || ''}
-                          onImageSelected={(imageId) =>
-                            setValue('why_visit_config.background_image_id', imageId, { shouldDirty: true })
-                          }
-                          label=""
-                          helperText="Wide scenic photo shown behind the Why Visit section header (fades into the warm cream background). Falls back to the country cover image if unset."
                         />
                       </FormGroup>
                     </div>
@@ -655,9 +681,7 @@ const CountryForm: React.FC<CountryFormProps> = ({ countryData, isEdit = false }
                 </div>
 
                 <div className="p-6 space-y-5">
-                  {highlightFields.map((field, index) => {
-                    const cardImageId = watch(`highlights.${index}.image_id`) || '';
-                    return (
+                  {highlightFields.map((field, index) => (
                       <div key={field.id} className="bg-gray-50 p-5 rounded-xl border border-gray-200 space-y-4">
                         <div className="flex items-center justify-between border-b border-gray-200 pb-3">
                           <span className="text-sm font-semibold text-gray-800">
@@ -680,29 +704,33 @@ const CountryForm: React.FC<CountryFormProps> = ({ countryData, isEdit = false }
                           {/* Card Header Photo */}
                           <div className="sm:col-span-6">
                             <FormGroup>
-                              <div className="flex items-center justify-between mb-1">
-                                <span className="block text-sm font-medium text-gray-700">
-                                  Card Header Photo
-                                </span>
-                                {cardImageId && (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setValue(`highlights.${index}.image_id`, '', { shouldDirty: true })
-                                    }
-                                    className="text-xs font-medium text-red-600 hover:text-red-700"
-                                  >
-                                    Clear Photo
-                                  </button>
+                              <Controller
+                                name={`highlights.${index}.image_id`}
+                                control={control}
+                                render={({ field: imageField }) => (
+                                  <>
+                                    <div className="flex items-center justify-between mb-1">
+                                      <span className="block text-sm font-medium text-gray-700">
+                                        Card Header Photo
+                                      </span>
+                                      {imageField.value && (
+                                        <button
+                                          type="button"
+                                          onClick={() => imageField.onChange('')}
+                                          className="text-xs font-medium text-red-600 hover:text-red-700"
+                                        >
+                                          Clear Photo
+                                        </button>
+                                      )}
+                                    </div>
+                                    <ImageSelector
+                                      initialImageId={imageField.value || ''}
+                                      onImageSelected={(imageId) => imageField.onChange(imageId)}
+                                      label=""
+                                      helperText="Displayed in the arched photo header of this highlight card."
+                                    />
+                                  </>
                                 )}
-                              </div>
-                              <ImageSelector
-                                initialImageId={cardImageId}
-                                onImageSelected={(imageId) =>
-                                  setValue(`highlights.${index}.image_id`, imageId, { shouldDirty: true })
-                                }
-                                label=""
-                                helperText="Displayed in the arched photo header of this highlight card."
                               />
                             </FormGroup>
                           </div>
@@ -789,8 +817,7 @@ const CountryForm: React.FC<CountryFormProps> = ({ countryData, isEdit = false }
                           </div>
                         </div>
                       </div>
-                    );
-                  })}
+                  ))}
 
                   {highlightFields.length === 0 && (
                     <div className="text-center py-8 bg-gray-50 rounded-lg border border-dashed border-gray-300">

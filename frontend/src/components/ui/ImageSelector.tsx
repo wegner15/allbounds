@@ -47,12 +47,10 @@ const ImageSelector: React.FC<ImageSelectorProps> = ({
   // Get the delivery URL from environment variables
   const deliveryUrl = import.meta.env.VITE_CLOUDFLARE_IMAGES_DELIVERY_URL;
 
-  // Update local state when initialImageId changes
+  // Update local state when initialImageId prop changes
   useEffect(() => {
-    if (initialImageId !== imageId) {
-      setImageId(initialImageId);
-    }
-  }, [initialImageId, imageId]);
+    setImageId(initialImageId);
+  }, [initialImageId]);
 
   // Handle image upload completion
   const handleUploadComplete = (imageData: unknown) => {

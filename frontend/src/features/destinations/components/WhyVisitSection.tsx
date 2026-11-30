@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import type {
@@ -231,8 +231,8 @@ const WhyVisitSection: React.FC<WhyVisitSectionProps> = ({
   whyVisitConfig,
   fallbackImageId,
 }) => {
-  const [backdropFailed, setBackdropFailed] = useState(false);
-  const [failedCardImages, setFailedCardImages] = useState<Record<number, boolean>>({});
+  const [backdropStage, setBackdropStage] = useState<'large' | 'medium' | 'public' | 'failed'>('large');
+  const [cardImageStage, setCardImageStage] = useState<Record<string, 'medium' | 'public' | 'failed'>>({});
 
   const displayHighlights =
     highlights && highlights.length > 0 ? highlights : getDefaultHighlights(countryName);
@@ -252,8 +252,20 @@ const WhyVisitSection: React.FC<WhyVisitSectionProps> = ({
     whyVisitConfig?.cta_url?.trim() ||
     (countrySlug ? `/destinations/${countrySlug}/book/` : '/contact');
 
-  const backdropImageId = whyVisitConfig?.background_image_id || fallbackImageId || null;
-  const showBackdropImage = Boolean(backdropImageId) && !backdropFailed;
+  const backdropImageId =
+    whyVisitConfig?.background_image_id?.trim() || fallbackImageId?.trim() || null;
+
+  useEffect(() => {
+    setBackdropStage('large');
+  }, [backdropImageId]);
+
+  const showBackdropImage = Boolean(backdropImageId) && backdropStage !== 'failed';
+  const backdropVariant =
+    backdropStage === 'large'
+      ? IMAGE_VARIANTS.LARGE
+      : backdropStage === 'medium'
+        ? IMAGE_VARIANTS.MEDIUM
+        : IMAGE_VARIANTS.PUBLIC;
 
   return (
     <section
@@ -268,10 +280,14 @@ const WhyVisitSection: React.FC<WhyVisitSectionProps> = ({
         {showBackdropImage ? (
           <>
             <img
-              src={getImageUrlWithFallback(backdropImageId, IMAGE_VARIANTS.LARGE)}
+              src={getImageUrlWithFallback(backdropImageId, backdropVariant)}
               alt=""
               loading="lazy"
-              onError={() => setBackdropFailed(true)}
+              onError={() =>
+                setBackdropStage((prev) =>
+                  prev === 'large' ? 'medium' : prev === 'medium' ? 'public' : 'failed'
+                )
+              }
               className="w-full h-full object-cover object-center"
             />
             {/* Multi-stop wash for crisp typography and seamless cream transition */}
@@ -348,7 +364,12 @@ const WhyVisitSection: React.FC<WhyVisitSectionProps> = ({
         {/* 4-Column Cards Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-6">
           {displayHighlights.map((item, index) => {
-            const cardHasImage = Boolean(item.image_id) && !failedCardImages[index];
+            const trimmedImageId = item.image_id?.trim() || '';
+            const cardImageKey = `${index}:${trimmedImageId}`;
+            const stage = cardImageStage[cardImageKey] || 'medium';
+            const cardHasImage = Boolean(trimmedImageId) && stage !== 'failed';
+            const cardVariant =
+              stage === 'medium' ? IMAGE_VARIANTS.MEDIUM : IMAGE_VARIANTS.PUBLIC;
             const cardLinkUrl =
               item.link_url?.trim() ||
               (countrySlug ? `/packages/?country=${countrySlug}` : '#packages');
@@ -366,11 +387,14 @@ const WhyVisitSection: React.FC<WhyVisitSectionProps> = ({
                   <div className="relative h-44 sm:h-48 w-full overflow-hidden rounded-t-[12px]">
                     {cardHasImage ? (
                       <img
-                        src={getImageUrlWithFallback(item.image_id, IMAGE_VARIANTS.MEDIUM)}
+                        src={getImageUrlWithFallback(trimmedImageId, cardVariant)}
                         alt={item.title}
                         loading="lazy"
                         onError={() =>
-                          setFailedCardImages((prev) => ({ ...prev, [index]: true }))
+                          setCardImageStage((prev) => ({
+                            ...prev,
+                            [cardImageKey]: prev[cardImageKey] === 'public' ? 'failed' : 'public',
+                          }))
                         }
                         className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                       />

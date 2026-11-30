@@ -132,11 +132,14 @@ async def add_cloudflare_cache_header(request: Request, call_next):
     if request.method == "GET" and "authorization" not in request.headers:
         path = request.url.path
         
-        # Don't cache admin, paginated, auth, or health routes
-        admin_paths = ["/paginated", "/auth", "/users", "/bookings", "/email-logs", "/stats", "/visa-applications", "/metrics", "/health"]
+        # Don't cache admin, paginated, auth, health, or country detail routes (which use
+        # Redis caching with immediate invalidation on admin updates)
+        admin_paths = ["/paginated", "/auth", "/users", "/bookings", "/email-logs", "/stats", "/visa-applications", "/metrics", "/health", "/countries/"]
         
         if path.startswith(f"{settings.API_V1_STR}/") and not any(p in path for p in admin_paths):
             response.headers["Cache-Control"] = "public, max-age=3600"
+        elif path.startswith(f"{settings.API_V1_STR}/countries/"):
+            response.headers["Cache-Control"] = "no-cache"
             
     return response
 

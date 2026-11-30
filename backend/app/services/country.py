@@ -1,5 +1,6 @@
 from typing import List, Optional
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.attributes import flag_modified
 
 from app.models.country import Country
 from app.schemas.country import CountryCreate, CountryUpdate
@@ -606,6 +607,7 @@ class CountryService:
             description=country_create.description,
             summary=country_create.summary,
             region_id=country_create.region_id,
+            image_id=country_create.image_id,
             slug=slug,
             faqs=country_create.faqs,
             highlights=country_create.highlights,
@@ -641,6 +643,7 @@ class CountryService:
             update_data, db, Country, db_country.slug, country_id
         )
         
+        json_columns = {"highlights", "why_visit_config", "faqs", "category_intros"}
         for key, value in update_data.items():
             if key == "media_asset_ids":
                 from app.models.media import MediaAsset
@@ -653,6 +656,8 @@ class CountryService:
                 db_country.is_favorite = value
             else:
                 setattr(db_country, key, value)
+                if key in json_columns:
+                    flag_modified(db_country, key)
         
         db.commit()
         db.refresh(db_country)

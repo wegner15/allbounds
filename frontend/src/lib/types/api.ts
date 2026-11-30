@@ -104,6 +104,31 @@ export interface RegionWithCountries extends BaseModel {
   countries: CountryInRegion[];
 }
 
+// Why Visit section types
+export interface WhyVisitHighlight {
+  title: string;
+  desc: string;
+  image_id?: string | null;
+  icon?: string | null;
+  link_url?: string | null;
+  link_label?: string | null;
+}
+
+export interface WhyVisitBottomHighlight {
+  icon?: string | null;
+  label: string;
+}
+
+export interface WhyVisitConfig {
+  background_image_id?: string | null;
+  eyebrow?: string | null;
+  title?: string | null;
+  subtitle?: string | null;
+  bottom_highlights?: WhyVisitBottomHighlight[] | null;
+  cta_label?: string | null;
+  cta_url?: string | null;
+}
+
 // Country types
 export interface Country extends BaseModel {
   name: string;
@@ -126,7 +151,8 @@ export interface Country extends BaseModel {
   package_count?: number;
   media_assets?: MediaAsset[];
   faqs?: { question: string; answer: string }[];
-  highlights?: { title: string; desc: string }[];
+  highlights?: WhyVisitHighlight[] | null;
+  why_visit_config?: WhyVisitConfig | null;
   category_intros?: Record<string, { title?: string; description?: string; hero_image_id?: string }>;
 }
 
@@ -138,7 +164,8 @@ export interface CountryCreate {
   image_id?: string;
   media_asset_ids?: number[];
   is_favorite?: boolean;
-  highlights?: { title: string; desc: string }[];
+  highlights?: WhyVisitHighlight[] | null;
+  why_visit_config?: WhyVisitConfig | null;
   category_intros?: Record<string, { title?: string; description?: string; hero_image_id?: string }>;
 }
 

@@ -222,6 +222,7 @@ class CountryService:
             "image_id": country.image_id,
             "faqs": country.faqs,
             "highlights": country.highlights,
+            "why_visit_config": country.why_visit_config,
             "category_intros": country.category_intros,
             "is_active": country.is_active,
 
@@ -456,6 +457,7 @@ class CountryService:
                 "image_id": country.image_id,
                 "faqs": country.faqs,
                 "highlights": country.highlights,
+                "why_visit_config": country.why_visit_config,
                 "category_intros": country.category_intros,
                 "is_active": country.is_active,
 
@@ -607,6 +609,7 @@ class CountryService:
             slug=slug,
             faqs=country_create.faqs,
             highlights=country_create.highlights,
+            why_visit_config=country_create.why_visit_config,
             category_intros=country_create.category_intros,
             is_favorite=country_create.is_favorite,
 

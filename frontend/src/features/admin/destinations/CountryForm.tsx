@@ -17,6 +17,40 @@ import CountryVisitInfoEditor from '../countries/CountryVisitInfoEditor';
 import CountryTravelGuideEditor from '../countries/CountryTravelGuideEditor';
 import type { GalleryImage } from '../../../lib/types/api';
 
+const HIGHLIGHT_ICON_OPTIONS = [
+  { value: '', label: 'Auto (default based on title)' },
+  { value: 'palm', label: 'Beach / Palm' },
+  { value: 'snorkel', label: 'Snorkelling / Diving' },
+  { value: 'heritage', label: 'Cultural / Heritage' },
+  { value: 'hearts', label: 'Romantic / Honeymoon' },
+  { value: 'wildlife', label: 'Wildlife / Safari' },
+  { value: 'mountain', label: 'Mountains / Hiking' },
+  { value: 'compass', label: 'Adventure / Explore' },
+  { value: 'sun', label: 'Sunshine / Climate' },
+  { value: 'camera', label: 'Photography / Sightseeing' },
+  { value: 'sparkles', label: 'Luxury / Experiences' },
+  { value: 'waves', label: 'Ocean / Water' },
+  { value: 'star', label: 'Top Rated / Resorts' },
+] as const;
+
+const BOTTOM_HIGHLIGHT_ICON_OPTIONS = [
+  { value: 'sun', label: 'Sunshine' },
+  { value: 'waves', label: 'Ocean / Waves' },
+  { value: 'star', label: 'Top Rated / Star' },
+  { value: 'palm', label: 'Beach / Palm' },
+  { value: 'compass', label: 'Adventure / Compass' },
+  { value: 'hearts', label: 'Romance / Hearts' },
+  { value: 'shield', label: 'Safety / Trust' },
+  { value: 'sparkles', label: 'Luxury / Experiences' },
+  { value: 'globe', label: 'Culture / Globe' },
+  { value: 'camera', label: 'Sightseeing / Camera' },
+] as const;
+
+const cleanOptionalString = (value?: string | null): string | null => {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : null;
+};
+
 // Form validation schema
 const countrySchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
@@ -35,7 +69,23 @@ const countrySchema = z.object({
   highlights: z.array(z.object({
     title: z.string().min(1, 'Title is required'),
     desc: z.string().min(1, 'Description is required'),
+    image_id: z.string().nullable().optional(),
+    icon: z.string().nullable().optional(),
+    link_url: z.string().nullable().optional(),
+    link_label: z.string().nullable().optional(),
   })).optional(),
+  why_visit_config: z.object({
+    background_image_id: z.string().nullable().optional(),
+    eyebrow: z.string().nullable().optional(),
+    title: z.string().nullable().optional(),
+    subtitle: z.string().nullable().optional(),
+    cta_label: z.string().nullable().optional(),
+    cta_url: z.string().nullable().optional(),
+    bottom_highlights: z.array(z.object({
+      icon: z.string().nullable().optional(),
+      label: z.string().min(1, 'Label is required'),
+    })).optional(),
+  }).optional(),
 });
 
 type CountryFormData = z.infer<typeof countrySchema>;
@@ -81,7 +131,36 @@ const CountryForm: React.FC<CountryFormProps> = ({ countryData, isEdit = false }
         is_active: countryData.is_active,
         is_favorite: countryData.is_favorite || false,
         faqs: countryData.faqs || [],
-        highlights: countryData.highlights || [],
+        highlights: (countryData.highlights || []).map((item: {
+          title?: string;
+          desc?: string;
+          image_id?: string | null;
+          icon?: string | null;
+          link_url?: string | null;
+          link_label?: string | null;
+        }) => ({
+          title: item.title || '',
+          desc: item.desc || '',
+          image_id: item.image_id || '',
+          icon: item.icon || '',
+          link_url: item.link_url || '',
+          link_label: item.link_label || '',
+        })),
+        why_visit_config: {
+          background_image_id: countryData.why_visit_config?.background_image_id || '',
+          eyebrow: countryData.why_visit_config?.eyebrow || '',
+          title: countryData.why_visit_config?.title || '',
+          subtitle: countryData.why_visit_config?.subtitle || '',
+          cta_label: countryData.why_visit_config?.cta_label || '',
+          cta_url: countryData.why_visit_config?.cta_url || '',
+          bottom_highlights: (countryData.why_visit_config?.bottom_highlights || []).map((item: {
+            icon?: string | null;
+            label?: string;
+          }) => ({
+            icon: item.icon || 'sun',
+            label: item.label || '',
+          })),
+        },
       }
       : {
         name: '',
@@ -93,6 +172,15 @@ const CountryForm: React.FC<CountryFormProps> = ({ countryData, isEdit = false }
         is_active: true,
         is_favorite: false,
         highlights: [],
+        why_visit_config: {
+          background_image_id: '',
+          eyebrow: '',
+          title: '',
+          subtitle: '',
+          cta_label: '',
+          cta_url: '',
+          bottom_highlights: [],
+        },
       },
   });
 
@@ -104,6 +192,15 @@ const CountryForm: React.FC<CountryFormProps> = ({ countryData, isEdit = false }
   const { fields: highlightFields, append: appendHighlight, remove: removeHighlight } = useFieldArray({
     control,
     name: 'highlights',
+  });
+
+  const {
+    fields: bottomHighlightFields,
+    append: appendBottomHighlight,
+    remove: removeBottomHighlight,
+  } = useFieldArray({
+    control,
+    name: 'why_visit_config.bottom_highlights',
   });
 
   // Auto-generate slug from name
@@ -155,10 +252,41 @@ const CountryForm: React.FC<CountryFormProps> = ({ countryData, isEdit = false }
     setServerError(null);
 
     try {
+      const cleanedHighlights = (data.highlights || []).map((item) => ({
+        title: item.title.trim(),
+        desc: item.desc.trim(),
+        image_id: cleanOptionalString(item.image_id),
+        icon: cleanOptionalString(item.icon),
+        link_url: cleanOptionalString(item.link_url),
+        link_label: cleanOptionalString(item.link_label),
+      }));
+
+      const rawWhyVisitConfig = data.why_visit_config;
+      const cleanedBottomHighlights = (rawWhyVisitConfig?.bottom_highlights || [])
+        .map((item) => ({
+          icon: cleanOptionalString(item.icon),
+          label: item.label.trim(),
+        }))
+        .filter((item) => item.label.length > 0);
+
+      const cleanedWhyVisitConfig = {
+        background_image_id: cleanOptionalString(rawWhyVisitConfig?.background_image_id),
+        eyebrow: cleanOptionalString(rawWhyVisitConfig?.eyebrow),
+        title: cleanOptionalString(rawWhyVisitConfig?.title),
+        subtitle: cleanOptionalString(rawWhyVisitConfig?.subtitle),
+        cta_label: cleanOptionalString(rawWhyVisitConfig?.cta_label),
+        cta_url: cleanOptionalString(rawWhyVisitConfig?.cta_url),
+        bottom_highlights: cleanedBottomHighlights.length > 0 ? cleanedBottomHighlights : null,
+      };
+
+      const hasWhyVisitConfig = Object.values(cleanedWhyVisitConfig).some((value) => value !== null);
+
       const finalData = {
         ...data,
+        highlights: cleanedHighlights,
+        why_visit_config: hasWhyVisitConfig ? cleanedWhyVisitConfig : null,
         category_intros: categoryIntros,
-        media_asset_ids: galleryImages.map(img => img.id)
+        media_asset_ids: galleryImages.map(img => img.id),
       };
 
       if (isEdit) {
@@ -404,75 +532,416 @@ const CountryForm: React.FC<CountryFormProps> = ({ countryData, isEdit = false }
 
           {/* TAB 2: HIGHLIGHTS */}
           {activeTab === 'highlights' && (
-            <div className="bg-white shadow-md rounded-lg overflow-hidden">
-              <div className="px-6 py-5 border-b border-gray-200 bg-gray-50 flex justify-between items-center">
-                <div>
-                  <h3 className="text-lg font-medium text-gray-900">Why Visit Destination (Highlights)</h3>
-                  <p className="mt-1 text-sm text-gray-500">Key reasons and highlights why travelers should visit this destination.</p>
+            <div className="space-y-6">
+              {/* Subsection A: Section Header & Background Image */}
+              <div className="bg-white shadow-md rounded-lg overflow-hidden">
+                <div className="px-6 py-5 border-b border-gray-200 bg-gray-50">
+                  <h3 className="text-lg font-medium text-gray-900">Section Header &amp; Background Image</h3>
+                  <p className="mt-1 text-sm text-gray-500">
+                    Customize the &ldquo;Why Visit&rdquo; section header and scenic backdrop photo. Leave fields blank to use smart destination defaults.
+                  </p>
                 </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => appendHighlight({ title: '', desc: '' })}
-                >
-                  Add Highlight
-                </Button>
-              </div>
 
-              <div className="p-6 space-y-4">
-                {highlightFields.map((field, index) => (
-                  <div key={field.id} className="bg-gray-50 p-4 rounded-lg border border-gray-200 relative">
-                    <button
-                      type="button"
-                      onClick={() => removeHighlight(index)}
-                      className="absolute top-3 right-3 text-red-500 hover:text-red-700 p-1"
-                      title="Remove Highlight"
-                    >
-                      <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                      </svg>
-                    </button>
-                    <div className="grid grid-cols-1 gap-4">
+                <div className="p-6 space-y-6">
+                  <div className="grid grid-cols-1 gap-y-6 gap-x-6 sm:grid-cols-6">
+                    {/* Scenic Background Image */}
+                    <div className="sm:col-span-6">
                       <FormGroup>
-                        <FormInput
-                          id={`highlights.${index}.title`}
-                          label="Highlight Title"
-                          error={errors.highlights?.[index]?.title}
-                          fullWidth
-                          variant="filled"
-                          placeholder="e.g. Pristine White Sand Beaches"
-                          {...register(`highlights.${index}.title`)}
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="block text-sm font-medium text-gray-700">
+                            Scenic Backdrop Image
+                          </span>
+                          {watch('why_visit_config.background_image_id') && (
+                            <button
+                              type="button"
+                              onClick={() => setValue('why_visit_config.background_image_id', '', { shouldDirty: true })}
+                              className="text-xs font-medium text-red-600 hover:text-red-700"
+                            >
+                              Remove Image
+                            </button>
+                          )}
+                        </div>
+                        <ImageSelector
+                          initialImageId={watch('why_visit_config.background_image_id') || ''}
+                          onImageSelected={(imageId) =>
+                            setValue('why_visit_config.background_image_id', imageId, { shouldDirty: true })
+                          }
+                          label=""
+                          helperText="Wide scenic photo shown behind the Why Visit section header (fades into the warm cream background). Falls back to the country cover image if unset."
                         />
                       </FormGroup>
+                    </div>
+
+                    {/* Eyebrow Label */}
+                    <div className="sm:col-span-2">
                       <FormGroup>
-                        <FormTextarea
-                          id={`highlights.${index}.desc`}
-                          label="Description"
-                          error={errors.highlights?.[index]?.desc}
+                        <FormInput
+                          id="why_visit_config.eyebrow"
+                          type="text"
+                          label="Eyebrow Label"
+                          error={errors.why_visit_config?.eyebrow}
                           fullWidth
                           variant="filled"
-                          rows={2}
-                          placeholder="e.g. Relax on the world-famous white sand beaches of Diani..."
-                          {...register(`highlights.${index}.desc`)}
+                          placeholder={watch('name') ? watch('name').toUpperCase() : 'ZANZIBAR'}
+                          helperText="Short uppercase kicker above the heading"
+                          {...register('why_visit_config.eyebrow')}
+                        />
+                      </FormGroup>
+                    </div>
+
+                    {/* Section Heading */}
+                    <div className="sm:col-span-4">
+                      <FormGroup>
+                        <FormInput
+                          id="why_visit_config.title"
+                          type="text"
+                          label="Section Heading"
+                          error={errors.why_visit_config?.title}
+                          fullWidth
+                          variant="filled"
+                          placeholder={`Why Visit ${watch('name') || 'Zanzibar'}?`}
+                          helperText="Main display title for the section"
+                          {...register('why_visit_config.title')}
+                        />
+                      </FormGroup>
+                    </div>
+
+                    {/* Subtitle */}
+                    <div className="sm:col-span-6">
+                      <FormGroup>
+                        <FormInput
+                          id="why_visit_config.subtitle"
+                          type="text"
+                          label="Subtitle"
+                          error={errors.why_visit_config?.subtitle}
+                          fullWidth
+                          variant="filled"
+                          placeholder="A dream destination for every traveller"
+                          helperText="Italic tagline displayed beneath the section heading"
+                          {...register('why_visit_config.subtitle')}
                         />
                       </FormGroup>
                     </div>
                   </div>
-                ))}
-                {highlightFields.length === 0 && (
-                  <div className="text-center py-8 bg-gray-50 rounded-lg border border-dashed border-gray-300">
-                    <p className="text-sm text-gray-500 mb-3">No highlights added yet.</p>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => appendHighlight({ title: '', desc: '' })}
-                    >
-                      Add First Highlight
-                    </Button>
+                </div>
+              </div>
+
+              {/* Subsection B: Highlight Cards */}
+              <div className="bg-white shadow-md rounded-lg overflow-hidden">
+                <div className="px-6 py-5 border-b border-gray-200 bg-gray-50 flex justify-between items-center">
+                  <div>
+                    <h3 className="text-lg font-medium text-gray-900">Highlight Cards</h3>
+                    <p className="mt-1 text-sm text-gray-500">
+                      Key reasons travelers should visit this destination. Upload a card photo, pick an icon, and optionally add a link.
+                    </p>
                   </div>
-                )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      appendHighlight({
+                        title: '',
+                        desc: '',
+                        image_id: '',
+                        icon: '',
+                        link_url: '',
+                        link_label: '',
+                      })
+                    }
+                  >
+                    Add Highlight
+                  </Button>
+                </div>
+
+                <div className="p-6 space-y-5">
+                  {highlightFields.map((field, index) => {
+                    const cardImageId = watch(`highlights.${index}.image_id`) || '';
+                    return (
+                      <div key={field.id} className="bg-gray-50 p-5 rounded-xl border border-gray-200 space-y-4">
+                        <div className="flex items-center justify-between border-b border-gray-200 pb-3">
+                          <span className="text-sm font-semibold text-gray-800">
+                            Highlight Card #{index + 1}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => removeHighlight(index)}
+                            className="inline-flex items-center gap-1 text-xs font-medium text-red-600 hover:text-red-700 px-2 py-1 rounded hover:bg-red-50 transition-colors"
+                            title="Remove Highlight"
+                          >
+                            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                            Remove
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-6">
+                          {/* Card Header Photo */}
+                          <div className="sm:col-span-6">
+                            <FormGroup>
+                              <div className="flex items-center justify-between mb-1">
+                                <span className="block text-sm font-medium text-gray-700">
+                                  Card Header Photo
+                                </span>
+                                {cardImageId && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setValue(`highlights.${index}.image_id`, '', { shouldDirty: true })
+                                    }
+                                    className="text-xs font-medium text-red-600 hover:text-red-700"
+                                  >
+                                    Clear Photo
+                                  </button>
+                                )}
+                              </div>
+                              <ImageSelector
+                                initialImageId={cardImageId}
+                                onImageSelected={(imageId) =>
+                                  setValue(`highlights.${index}.image_id`, imageId, { shouldDirty: true })
+                                }
+                                label=""
+                                helperText="Displayed in the arched photo header of this highlight card."
+                              />
+                            </FormGroup>
+                          </div>
+
+                          {/* Title */}
+                          <div className="sm:col-span-4">
+                            <FormGroup>
+                              <FormInput
+                                id={`highlights.${index}.title`}
+                                label="Highlight Title"
+                                error={errors.highlights?.[index]?.title}
+                                fullWidth
+                                variant="filled"
+                                placeholder="e.g. Pristine White Sand Beaches"
+                                {...register(`highlights.${index}.title`)}
+                              />
+                            </FormGroup>
+                          </div>
+
+                          {/* Icon Preset */}
+                          <div className="sm:col-span-2">
+                            <FormGroup>
+                              <FormSelect
+                                id={`highlights.${index}.icon`}
+                                label="Badge Icon"
+                                error={errors.highlights?.[index]?.icon}
+                                fullWidth
+                                variant="filled"
+                                {...register(`highlights.${index}.icon`)}
+                              >
+                                {HIGHLIGHT_ICON_OPTIONS.map((option) => (
+                                  <option key={option.value} value={option.value}>
+                                    {option.label}
+                                  </option>
+                                ))}
+                              </FormSelect>
+                            </FormGroup>
+                          </div>
+
+                          {/* Description */}
+                          <div className="sm:col-span-6">
+                            <FormGroup>
+                              <FormTextarea
+                                id={`highlights.${index}.desc`}
+                                label="Description"
+                                error={errors.highlights?.[index]?.desc}
+                                fullWidth
+                                variant="filled"
+                                rows={2}
+                                placeholder="e.g. Relax on the world-famous white sand beaches of Nungwi & Kendwa..."
+                                {...register(`highlights.${index}.desc`)}
+                              />
+                            </FormGroup>
+                          </div>
+
+                          {/* Optional Link Label */}
+                          <div className="sm:col-span-2">
+                            <FormGroup>
+                              <FormInput
+                                id={`highlights.${index}.link_label`}
+                                label="Link Label (Optional)"
+                                error={errors.highlights?.[index]?.link_label}
+                                fullWidth
+                                variant="filled"
+                                placeholder="Learn More"
+                                {...register(`highlights.${index}.link_label`)}
+                              />
+                            </FormGroup>
+                          </div>
+
+                          {/* Optional Link URL */}
+                          <div className="sm:col-span-4">
+                            <FormGroup>
+                              <FormInput
+                                id={`highlights.${index}.link_url`}
+                                label="Link URL (Optional)"
+                                error={errors.highlights?.[index]?.link_url}
+                                fullWidth
+                                variant="filled"
+                                placeholder={`/packages/?country=${watch('slug') || 'zanzibar'}`}
+                                {...register(`highlights.${index}.link_url`)}
+                              />
+                            </FormGroup>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  {highlightFields.length === 0 && (
+                    <div className="text-center py-8 bg-gray-50 rounded-lg border border-dashed border-gray-300">
+                      <p className="text-sm text-gray-500 mb-3">No highlights added yet.</p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          appendHighlight({
+                            title: '',
+                            desc: '',
+                            image_id: '',
+                            icon: '',
+                            link_url: '',
+                            link_label: '',
+                          })
+                        }
+                      >
+                        Add First Highlight
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Subsection C: Bottom Highlights Strip & CTA Button */}
+              <div className="bg-white shadow-md rounded-lg overflow-hidden">
+                <div className="px-6 py-5 border-b border-gray-200 bg-gray-50 flex justify-between items-center">
+                  <div>
+                    <h3 className="text-lg font-medium text-gray-900">Bottom Highlights Strip &amp; CTA Button</h3>
+                    <p className="mt-1 text-sm text-gray-500">
+                      Configure the quick-fact pill strip and the primary call-to-action button at the bottom of the section.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => appendBottomHighlight({ icon: 'sun', label: '' })}
+                  >
+                    Add Strip Item
+                  </Button>
+                </div>
+
+                <div className="p-6 space-y-6">
+                  {/* Bottom Highlights Repeatable List */}
+                  <div className="space-y-3">
+                    <div className="text-sm font-medium text-gray-700">Bottom Strip Items</div>
+                    {bottomHighlightFields.map((field, index) => (
+                      <div
+                        key={field.id}
+                        className="bg-gray-50 p-4 rounded-lg border border-gray-200 grid grid-cols-1 sm:grid-cols-12 gap-3 items-start"
+                      >
+                        <div className="sm:col-span-4">
+                          <FormGroup>
+                            <FormSelect
+                              id={`why_visit_config.bottom_highlights.${index}.icon`}
+                              label="Icon"
+                              error={errors.why_visit_config?.bottom_highlights?.[index]?.icon}
+                              fullWidth
+                              variant="filled"
+                              {...register(`why_visit_config.bottom_highlights.${index}.icon`)}
+                            >
+                              {BOTTOM_HIGHLIGHT_ICON_OPTIONS.map((option) => (
+                                <option key={option.value} value={option.value}>
+                                  {option.label}
+                                </option>
+                              ))}
+                            </FormSelect>
+                          </FormGroup>
+                        </div>
+                        <div className="sm:col-span-7">
+                          <FormGroup>
+                            <FormInput
+                              id={`why_visit_config.bottom_highlights.${index}.label`}
+                              label="Label"
+                              error={errors.why_visit_config?.bottom_highlights?.[index]?.label}
+                              fullWidth
+                              variant="filled"
+                              placeholder="e.g. Year-Round Sunshine"
+                              {...register(`why_visit_config.bottom_highlights.${index}.label`)}
+                            />
+                          </FormGroup>
+                        </div>
+                        <div className="sm:col-span-1 sm:pt-7 flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => removeBottomHighlight(index)}
+                            className="text-red-500 hover:text-red-700 p-2 rounded hover:bg-red-50 transition-colors"
+                            title="Remove Bottom Highlight"
+                          >
+                            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+
+                    {bottomHighlightFields.length === 0 && (
+                      <div className="text-center py-6 bg-gray-50 rounded-lg border border-dashed border-gray-300">
+                        <p className="text-sm text-gray-500 mb-3">
+                          No custom bottom strip items yet (default destination highlights will be shown).
+                        </p>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => appendBottomHighlight({ icon: 'sun', label: '' })}
+                        >
+                          Add First Strip Item
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* CTA Button */}
+                  <div className="pt-4 border-t border-gray-200 grid grid-cols-1 gap-y-4 gap-x-6 sm:grid-cols-6">
+                    <div className="sm:col-span-3">
+                      <FormGroup>
+                        <FormInput
+                          id="why_visit_config.cta_label"
+                          type="text"
+                          label="CTA Button Label"
+                          error={errors.why_visit_config?.cta_label}
+                          fullWidth
+                          variant="filled"
+                          placeholder={`Plan Your ${watch('name') || 'Zanzibar'} Holiday`}
+                          helperText="Leave blank for the default CTA text"
+                          {...register('why_visit_config.cta_label')}
+                        />
+                      </FormGroup>
+                    </div>
+                    <div className="sm:col-span-3">
+                      <FormGroup>
+                        <FormInput
+                          id="why_visit_config.cta_url"
+                          type="text"
+                          label="CTA Button URL"
+                          error={errors.why_visit_config?.cta_url}
+                          fullWidth
+                          variant="filled"
+                          placeholder={`/destinations/${watch('slug') || 'zanzibar'}/book/`}
+                          helperText="Internal path or full URL for the CTA button"
+                          {...register('why_visit_config.cta_url')}
+                        />
+                      </FormGroup>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           )}

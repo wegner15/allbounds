@@ -16,6 +16,7 @@ class Country(Base):
     image_id = Column(String(255), nullable=True)  # Cloudflare Images ID
     faqs = Column(JSON, nullable=True)
     highlights = Column(JSON, nullable=True)
+    why_visit_config = Column(JSON, nullable=True)
     category_intros = Column(JSON, nullable=True)
 
     # Wait, SQLAlchemy boolean? usage for JSON is typically JSON or Text if JSON not supported.

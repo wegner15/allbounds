@@ -334,7 +334,13 @@ const CountryDetailPageNew: React.FC = () => {
 
           {/* Why Visit Section */}
           <section id="why-visit" className="scroll-mt-24 mb-20">
-            <WhyVisitSection countryName={country.name} highlights={country.highlights} />
+            <WhyVisitSection
+              countryName={country.name}
+              countrySlug={country.slug}
+              highlights={country.highlights}
+              whyVisitConfig={country.why_visit_config}
+              fallbackImageId={country.image_id}
+            />
           </section>
 
           {/* Best Time to Visit Section */}

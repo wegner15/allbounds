@@ -30,7 +30,13 @@ const AboutTab: React.FC<AboutTabProps> = ({ country, pageDescription, pageImage
             <DestinationOverviewSection country={country} />
 
             {/* Why Visit Section */}
-            <WhyVisitSection countryName={country.name} highlights={country.highlights} />
+            <WhyVisitSection
+                countryName={country.name}
+                countrySlug={country.slug}
+                highlights={country.highlights}
+                whyVisitConfig={country.why_visit_config}
+                fallbackImageId={country.image_id}
+            />
 
             {/* Best Time to Visit Section */}
             <BestTimeToVisitSection visitInfo={country.visit_info} />

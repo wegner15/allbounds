@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field, field_validator
-from typing import Optional, List, ClassVar, Type, Any
+from typing import Optional, List, Dict, ClassVar, Type, Any
 from datetime import datetime
 
 # Import at the top level to avoid Pydantic 2.x issues
@@ -15,7 +15,14 @@ class CountryBase(BaseModel):
     image_id: Optional[str] = Field(None, description="Cloudflare Images ID for the country image")
     media_asset_ids: Optional[List[int]] = Field(None, description="List of IDs for the country's gallery")
     faqs: Optional[List[dict]] = Field(None, description="List of FAQs ({question: str, description: str})")
-    highlights: Optional[List[dict]] = Field(None, description="List of highlights ({title: str, desc: str})")
+    highlights: Optional[List[Dict[str, Any]]] = Field(
+        None,
+        description="List of Why Visit highlights ({title: str, desc: str, image_id?: str, icon?: str, link_url?: str, link_label?: str})",
+    )
+    why_visit_config: Optional[Dict[str, Any]] = Field(
+        None,
+        description="Section-level configuration for the Why Visit section (background_image_id, eyebrow, title, subtitle, bottom_highlights, cta_label, cta_url)",
+    )
     category_intros: Optional[dict] = Field(None, description="Custom intros per category ({packages: {title: str, description: str}, ...})")
     is_favorite: bool = Field(False, description="Whether the country is marked as a favorite")
     
@@ -39,7 +46,8 @@ class CountryUpdate(BaseModel):
     image_id: Optional[str] = Field(None, description="Cloudflare Images ID for the country image")
     media_asset_ids: Optional[List[int]] = Field(None, description="List of IDs for the country's gallery")
     faqs: Optional[List[dict]] = Field(None, description="List of FAQs")
-    highlights: Optional[List[dict]] = Field(None, description="List of highlights")
+    highlights: Optional[List[Dict[str, Any]]] = Field(None, description="List of Why Visit highlights")
+    why_visit_config: Optional[Dict[str, Any]] = Field(None, description="Section-level configuration for the Why Visit section")
     category_intros: Optional[dict] = Field(None, description="Custom intros per category")
     is_active: Optional[bool] = Field(None, description="Whether the country is active")
     is_favorite: Optional[bool] = Field(None, description="Whether the country is marked as a favorite")

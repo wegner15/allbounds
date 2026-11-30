@@ -598,25 +598,8 @@ const CountryForm: React.FC<CountryFormProps> = ({ countryData, isEdit = false }
                       </FormGroup>
                     </div>
 
-                    {/* Eyebrow Label */}
-                    <div className="sm:col-span-2">
-                      <FormGroup>
-                        <FormInput
-                          id="why_visit_config.eyebrow"
-                          type="text"
-                          label="Eyebrow Label"
-                          error={errors.why_visit_config?.eyebrow}
-                          fullWidth
-                          variant="filled"
-                          placeholder={watch('name') ? watch('name').toUpperCase() : 'ZANZIBAR'}
-                          helperText="Short uppercase kicker above the heading"
-                          {...register('why_visit_config.eyebrow')}
-                        />
-                      </FormGroup>
-                    </div>
-
                     {/* Section Heading */}
-                    <div className="sm:col-span-4">
+                    <div className="sm:col-span-6">
                       <FormGroup>
                         <FormInput
                           id="why_visit_config.title"
@@ -628,23 +611,6 @@ const CountryForm: React.FC<CountryFormProps> = ({ countryData, isEdit = false }
                           placeholder={`Why Visit ${watch('name') || 'Zanzibar'}?`}
                           helperText="Main display title for the section"
                           {...register('why_visit_config.title')}
-                        />
-                      </FormGroup>
-                    </div>
-
-                    {/* Subtitle */}
-                    <div className="sm:col-span-6">
-                      <FormGroup>
-                        <FormInput
-                          id="why_visit_config.subtitle"
-                          type="text"
-                          label="Subtitle"
-                          error={errors.why_visit_config?.subtitle}
-                          fullWidth
-                          variant="filled"
-                          placeholder="A dream destination for every traveller"
-                          helperText="Italic tagline displayed beneath the section heading"
-                          {...register('why_visit_config.subtitle')}
                         />
                       </FormGroup>
                     </div>

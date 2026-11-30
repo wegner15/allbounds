@@ -242,10 +242,7 @@ const WhyVisitSection: React.FC<WhyVisitSectionProps> = ({
       ? whyVisitConfig.bottom_highlights.filter((item) => item.label?.trim())
       : getDefaultBottomHighlights(countryName);
 
-  const eyebrow = (whyVisitConfig?.eyebrow?.trim() || countryName).toUpperCase();
   const heading = whyVisitConfig?.title?.trim() || `Why Visit ${countryName}?`;
-  const subtitle =
-    whyVisitConfig?.subtitle?.trim() || 'A dream destination for every traveller';
   const ctaLabel =
     whyVisitConfig?.cta_label?.trim() || `Plan Your ${countryName} Holiday`;
   const ctaUrl =
@@ -312,18 +309,9 @@ const WhyVisitSection: React.FC<WhyVisitSectionProps> = ({
       </div>
 
       {/* Main Content */}
-      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 pt-11 sm:pt-14 lg:pt-16 pb-10 sm:pb-12">
+      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 pt-12 sm:pt-16 lg:pt-20 pb-10 sm:pb-12">
         {/* Header */}
-        <div className="text-center max-w-3xl mx-auto mb-8 sm:mb-10 lg:mb-12">
-          {/* Flanked Eyebrow */}
-          <div className="inline-flex items-center justify-center gap-3 sm:gap-4 mb-2.5">
-            <span className="w-12 sm:w-20 h-px bg-[#0F2937]/30" aria-hidden="true" />
-            <span className="text-[11px] sm:text-xs font-semibold tracking-[0.26em] text-[#1A3647] uppercase">
-              {eyebrow}
-            </span>
-            <span className="w-12 sm:w-20 h-px bg-[#0F2937]/30" aria-hidden="true" />
-          </div>
-
+        <div className="text-center max-w-3xl mx-auto mb-9 sm:mb-12 lg:mb-14">
           {/* Main Heading */}
           <h2
             id="why-visit-heading"
@@ -331,34 +319,6 @@ const WhyVisitSection: React.FC<WhyVisitSectionProps> = ({
           >
             {heading}
           </h2>
-
-          {/* Italic Gold Subtitle */}
-          <p className="font-playfair italic text-lg sm:text-xl md:text-[1.35rem] text-[#9A7427] mt-2.5">
-            {subtitle}
-          </p>
-
-          {/* Decorative Gold Flourish */}
-          <div className="flex justify-center mt-2.5" aria-hidden="true">
-            <svg
-              viewBox="0 0 120 16"
-              fill="none"
-              className="w-24 sm:w-28 h-4 text-[#B78B32]"
-            >
-              <path
-                d="M4 10.5C22 3.5 41 2.5 60 8C79 13.5 98 12.5 116 5.5"
-                stroke="currentColor"
-                strokeWidth="1.6"
-                strokeLinecap="round"
-              />
-              <path
-                d="M28 11.5C41 7.5 52 7.5 63 10.5C74 13.5 84 12.8 94 9.2"
-                stroke="currentColor"
-                strokeWidth="1.2"
-                strokeLinecap="round"
-                opacity="0.7"
-              />
-            </svg>
-          </div>
         </div>
 
         {/* 4-Column Cards Grid */}

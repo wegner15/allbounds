@@ -39,7 +39,11 @@ const AboutTab: React.FC<AboutTabProps> = ({ country, pageDescription, pageImage
             />
 
             {/* Best Time to Visit Section */}
-            <BestTimeToVisitSection visitInfo={country.visit_info} />
+            <BestTimeToVisitSection
+                visitInfo={country.visit_info}
+                countryName={country.name}
+                countrySlug={country.slug}
+            />
 
             {/* Interactive Map Section */}
             <Suspense fallback={<SectionLoader />}>

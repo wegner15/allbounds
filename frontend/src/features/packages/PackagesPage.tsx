@@ -86,7 +86,11 @@ const PackagesPage: React.FC = () => {
     // Country filter
     const countryParam = searchParams.get('country');
     if (countryParam && countriesData) {
-      const match = countriesData.find(c => c.name.toLowerCase() === countryParam.toLowerCase());
+      const match = countriesData.find(
+        c =>
+          c.name.toLowerCase() === countryParam.toLowerCase() ||
+          c.slug.toLowerCase() === countryParam.toLowerCase()
+      );
       if (match) {
         setSelectedCountry(match.name);
       } else if (countryParam.toLowerCase() === 'all') {

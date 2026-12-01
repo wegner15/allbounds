@@ -346,7 +346,11 @@ const CountryDetailPageNew: React.FC = () => {
           {/* Best Time to Visit Section */}
           <section id="best-time" className="scroll-mt-24 mb-20">
             <div className="space-y-6 md:space-y-8">
-              <BestTimeToVisitSection visitInfo={country.visit_info} />
+              <BestTimeToVisitSection
+                visitInfo={country.visit_info}
+                countryName={country.name}
+                countrySlug={country.slug}
+              />
               
               {/* Interactive Map */}
               <Suspense fallback={<SectionLoader />}>

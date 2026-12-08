@@ -393,7 +393,7 @@ const CountryDetailPageNew: React.FC = () => {
           {/* FAQ Section */}
           <section id="faq" className="scroll-mt-24 mb-20">
             <div className="bg-white rounded-2xl border border-gray-200/60 p-6 md:p-8 shadow-sm">
-              <h2 className="text-2xl font-playfair font-bold text-gray-900 mb-8">Frequently Asked Questions</h2>
+              <h2 className="text-3xl sm:text-4xl lg:text-[2.6rem] leading-[1.15] tracking-tight font-playfair font-bold text-gray-900 mb-8">Frequently Asked Questions</h2>
               {country.faqs && country.faqs.length > 0 ? (
                 <DestinationFAQ faqs={country.faqs} />
               ) : (
@@ -407,7 +407,7 @@ const CountryDetailPageNew: React.FC = () => {
             <section id="blog" className="scroll-mt-24 mb-20">
               <div className="bg-white rounded-2xl border border-gray-200/60 p-6 md:p-8 shadow-sm">
                 <div className="flex items-center justify-between mb-6">
-                  <h2 className="text-2xl font-playfair font-bold text-gray-900">
+                  <h2 className="text-3xl sm:text-4xl lg:text-[2.6rem] leading-[1.15] tracking-tight font-playfair font-bold text-gray-900">
                     {country.name} Travel Stories &amp; Guides
                   </h2>
                   <Link

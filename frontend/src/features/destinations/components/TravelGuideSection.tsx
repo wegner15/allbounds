@@ -121,7 +121,7 @@ const TravelGuideSection: React.FC<TravelGuideSectionProps> = ({ countrySlug, co
       <div className="flex flex-col md:flex-row md:items-center md:justify-between border-b border-gray-150 pb-6 mb-8 gap-4">
         <div>
           <span className="text-xs font-bold uppercase tracking-wider text-primary">Traveler Insights</span>
-          <h2 className="text-2xl md:text-3xl font-playfair font-bold text-gray-900 mt-1">
+          <h2 className="text-3xl sm:text-4xl lg:text-[2.6rem] leading-[1.15] tracking-tight font-playfair font-bold text-gray-900 mt-1">
             {countryName} Travel Guide
           </h2>
         </div>

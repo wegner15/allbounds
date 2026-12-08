@@ -621,7 +621,7 @@ export const DestinationExplorer: React.FC<DestinationExplorerProps> = ({
             <section id="section-attractions" className="scroll-mt-28">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-4 pb-2 border-b border-gray-200/80 gap-2">
                 <div>
-                  <h2 className="text-2xl font-bold font-playfair text-gray-900 flex items-center gap-2">
+                  <h2 className="text-3xl sm:text-4xl lg:text-[2.6rem] leading-[1.15] tracking-tight font-bold font-playfair text-gray-900 flex items-center gap-2">
                     <span>📍</span> Attractions in {countryName}
                   </h2>
                   <p className="text-xs md:text-sm text-gray-500 mt-0.5">National parks, scenic landmarks, and heritage sites</p>
@@ -674,7 +674,7 @@ export const DestinationExplorer: React.FC<DestinationExplorerProps> = ({
             <section id="section-activities" className="scroll-mt-28">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-4 pb-2 border-b border-gray-200/80 gap-2">
                 <div>
-                  <h2 className="text-2xl font-bold font-playfair text-gray-900 flex items-center gap-2">
+                  <h2 className="text-3xl sm:text-4xl lg:text-[2.6rem] leading-[1.15] tracking-tight font-bold font-playfair text-gray-900 flex items-center gap-2">
                     <span>🎯</span> Activities & Experiences in {countryName}
                   </h2>
                   <p className="text-xs md:text-sm text-gray-500 mt-0.5">Trekking permits, cultural walks, rafting, and adventures</p>
@@ -727,7 +727,7 @@ export const DestinationExplorer: React.FC<DestinationExplorerProps> = ({
             <section id="section-packages" className="scroll-mt-28">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-4 pb-2 border-b border-gray-200/80 gap-2">
                 <div>
-                  <h2 className="text-2xl font-bold font-playfair text-gray-900 flex items-center gap-2">
+                  <h2 className="text-3xl sm:text-4xl lg:text-[2.6rem] leading-[1.15] tracking-tight font-bold font-playfair text-gray-900 flex items-center gap-2">
                     <span>🧳</span> Packages to {countryName}
                   </h2>
                   <p className="text-xs md:text-sm text-gray-500 mt-0.5">Handpicked itineraries, safaris, and custom guided tours</p>
@@ -780,7 +780,7 @@ export const DestinationExplorer: React.FC<DestinationExplorerProps> = ({
             <section id="section-hotel-packages" className="scroll-mt-28">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-4 pb-2 border-b border-gray-200/80 gap-2">
                 <div>
-                  <h2 className="text-2xl font-bold font-playfair text-gray-900 flex items-center gap-2">
+                  <h2 className="text-3xl sm:text-4xl lg:text-[2.6rem] leading-[1.15] tracking-tight font-bold font-playfair text-gray-900 flex items-center gap-2">
                     <span>🏨</span> Hotel Packages in {countryName}
                   </h2>
                   <p className="text-xs md:text-sm text-gray-500 mt-0.5">Resort packages, safari lodges, and luxury stays with seasonal rates</p>
@@ -837,7 +837,7 @@ export const DestinationExplorer: React.FC<DestinationExplorerProps> = ({
             <section id="section-hotels" className="scroll-mt-28">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-4 pb-2 border-b border-gray-200/80 gap-2">
                 <div>
-                  <h2 className="text-2xl font-bold font-playfair text-gray-900 flex items-center gap-2">
+                  <h2 className="text-3xl sm:text-4xl lg:text-[2.6rem] leading-[1.15] tracking-tight font-bold font-playfair text-gray-900 flex items-center gap-2">
                     <span>🏡</span> Accommodations in {countryName}
                   </h2>
                   <p className="text-xs md:text-sm text-gray-500 mt-0.5">All top rated lodges, luxury camps, boutique hotels, and guesthouses</p>

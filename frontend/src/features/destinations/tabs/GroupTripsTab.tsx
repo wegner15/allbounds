@@ -32,7 +32,7 @@ const GroupTripsTab: React.FC<GroupTripsTabProps> = ({ countryId, preview = fals
 
     return (
         <div>{/* removed py-6 since sections handle spacing */}
-            <h2 className="text-2xl font-playfair font-bold text-gray-900 mb-6">{title || "Join our Group Trips"}</h2>
+            <h2 className="text-3xl sm:text-4xl lg:text-[2.6rem] leading-[1.15] tracking-tight font-playfair font-bold text-gray-900 mb-6">{title || "Join our Group Trips"}</h2>
             <PaginatedGrid
                 items={activeTrips}
                 renderItem={(trip) => <GroupTripCard groupTrip={trip as any} />}

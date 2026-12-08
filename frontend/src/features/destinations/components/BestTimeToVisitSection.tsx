@@ -3,26 +3,19 @@ import { Link } from 'react-router-dom';
 import { ChevronDown } from 'lucide-react';
 import DOMPurify from 'dompurify';
 import type { CountryVisitInfo, MonthlyVisitRating } from '../../../lib/types/api';
+import {
+  MONTH_NAMES,
+  getConsecutiveMonthPair,
+  getNextMonth,
+  type CalloutMonthItem,
+  type MonthName,
+} from './bestTimeToVisitUtils';
 
 export interface BestTimeToVisitSectionProps {
   visitInfo?: CountryVisitInfo;
   countryName?: string;
   countrySlug?: string;
 }
-
-type MonthName =
-  | 'January'
-  | 'February'
-  | 'March'
-  | 'April'
-  | 'May'
-  | 'June'
-  | 'July'
-  | 'August'
-  | 'September'
-  | 'October'
-  | 'November'
-  | 'December';
 
 type RatingLevel = 'excellent' | 'good' | 'fair' | 'poor' | 'discouraged';
 
@@ -46,21 +39,6 @@ interface DestinationSeasonProfile {
   monthDescriptions: Record<MonthName, string>;
   interests: InterestOption[];
 }
-
-const MONTH_NAMES: MonthName[] = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
 
 const SWATCH_COLORS: Record<RatingLevel, string> = {
   excellent: 'bg-[#84AEA0]',
@@ -686,29 +664,32 @@ const BestTimeToVisitSection: React.FC<BestTimeToVisitSectionProps> = React.memo
 
     const topRatedSet = useMemo(() => new Set<MonthName>(topRatedMonths), [topRatedMonths]);
 
-    // Determine the two months shown in the 2-column editorial callout
-    const calloutMonths = useMemo<[MonthName, MonthName]>(() => {
-      const defaultFirst = topRatedSet.has(activeInterest.spotlightMonths[0])
-        ? activeInterest.spotlightMonths[0]
-        : topRatedMonths[0] || activeInterest.spotlightMonths[0];
+    // Pick a default starting month that prefers a consecutive top-rated pair
+    const defaultStartMonth = useMemo<MonthName>(() => {
+      const hasConsecutiveTopPair = (month: MonthName) =>
+        topRatedSet.has(month) && topRatedSet.has(getNextMonth(month));
 
-      const defaultSecondCandidate = topRatedSet.has(activeInterest.spotlightMonths[1])
-        ? activeInterest.spotlightMonths[1]
-        : topRatedMonths.find((m) => m !== defaultFirst) || activeInterest.spotlightMonths[1];
-
-      const defaultSecond =
-        defaultSecondCandidate !== defaultFirst
-          ? defaultSecondCandidate
-          : MONTH_NAMES.find((m) => m !== defaultFirst) || 'January';
-
-      if (inspectedMonth) {
-        const companion =
-          inspectedMonth === defaultFirst ? defaultSecond : defaultFirst;
-        return [inspectedMonth, companion];
+      const spotlightPairStart = activeInterest.spotlightMonths.find(hasConsecutiveTopPair);
+      if (spotlightPairStart) {
+        return spotlightPairStart;
       }
 
-      return [defaultFirst, defaultSecond];
-    }, [activeInterest, topRatedMonths, topRatedSet, inspectedMonth]);
+      const topRatedPairStart = topRatedMonths.find(hasConsecutiveTopPair);
+      if (topRatedPairStart) {
+        return topRatedPairStart;
+      }
+
+      if (topRatedSet.has(activeInterest.spotlightMonths[0])) {
+        return activeInterest.spotlightMonths[0];
+      }
+
+      return topRatedMonths[0] || activeInterest.spotlightMonths[0];
+    }, [activeInterest, topRatedMonths, topRatedSet]);
+
+    // Always display two consecutive months in chronological order: [selectedMonth, nextMonth]
+    const calloutMonths = useMemo<[CalloutMonthItem, CalloutMonthItem]>(() => {
+      return getConsecutiveMonthPair(inspectedMonth ?? defaultStartMonth);
+    }, [inspectedMonth, defaultStartMonth]);
 
     const getMonthCalloutText = (month: MonthName): string => {
       const dbNotesText = stripHtmlToText(dbRatingsByMonth[month]?.notes);
@@ -829,7 +810,10 @@ const BestTimeToVisitSection: React.FC<BestTimeToVisitSectionProps> = React.memo
             {MONTH_NAMES.map((month) => {
               const rating = resolvedRatings[month];
               const isTopRated = topRatedSet.has(month);
-              const isInspected = inspectedMonth === month;
+              const isPrimarySelected = inspectedMonth === month;
+              const isCompanionSelected =
+                inspectedMonth !== null && calloutMonths[1].month === month;
+              const isSelectedPair = isPrimarySelected || isCompanionSelected;
               const swatchBg = SWATCH_COLORS[rating];
 
               return (
@@ -837,7 +821,7 @@ const BestTimeToVisitSection: React.FC<BestTimeToVisitSectionProps> = React.memo
                   key={month}
                   type="button"
                   onClick={() => handleMonthClick(month)}
-                  aria-pressed={isInspected}
+                  aria-pressed={isPrimarySelected}
                   aria-label={`${month}: ${RATING_LABELS[rating]}${isTopRated ? ', top-rated for ' + activeInterest.label : ''}`}
                   className="group flex flex-col items-center text-center focus:outline-none cursor-pointer"
                 >
@@ -847,9 +831,11 @@ const BestTimeToVisitSection: React.FC<BestTimeToVisitSectionProps> = React.memo
                         ? 'border-2 border-[#1C2724] bg-[#F5F4EF]'
                         : 'border-2 border-transparent group-hover:border-[#1C2724]/25'
                     } ${
-                      isInspected
-                        ? 'ring-2 ring-[#1C2724]/35 ring-offset-2 ring-offset-[#F5F4EF]'
-                        : ''
+                      isPrimarySelected
+                        ? 'ring-2 ring-[#1C2724]/45 ring-offset-2 ring-offset-[#F5F4EF]'
+                        : isCompanionSelected
+                          ? 'ring-2 ring-[#1C2724]/20 ring-offset-2 ring-offset-[#F5F4EF]'
+                          : ''
                     }`}
                   >
                     <span
@@ -858,16 +844,18 @@ const BestTimeToVisitSection: React.FC<BestTimeToVisitSectionProps> = React.memo
                   </span>
                   <span
                     className={`mt-2 text-xs leading-none transition-colors ${
-                      isTopRated || isInspected
+                      isTopRated || isSelectedPair
                         ? 'font-bold text-[#1C2724]'
                         : 'font-normal text-[#5C6360] group-hover:text-[#1C2724]'
                     }`}
                   >
                     {month.slice(0, 3)}
                   </span>
-                  {isInspected && (
+                  {isSelectedPair && (
                     <span
-                      className="mt-1 w-1.5 h-1.5 rounded-full bg-[#1C2724]"
+                      className={`mt-1 w-1.5 h-1.5 rounded-full ${
+                        isPrimarySelected ? 'bg-[#1C2724]' : 'bg-[#1C2724]/40'
+                      }`}
                       aria-hidden="true"
                     />
                   )}
@@ -877,13 +865,21 @@ const BestTimeToVisitSection: React.FC<BestTimeToVisitSectionProps> = React.memo
           </div>
 
           {/* 2-Column Editorial Callouts */}
-          <div className="mt-7 grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-10">
-            {calloutMonths.map((month) => (
+          <div
+            className="mt-7 grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-10"
+            data-testid="month-callouts"
+          >
+            {calloutMonths.map(({ month, isNextYear }) => (
               <p
-                key={month}
+                key={`${month}-${isNextYear ? 'next-year' : 'current'}`}
                 className="text-[15px] leading-[1.65] text-[#2F3734]"
               >
-                <strong className="font-semibold text-[#1C2724]">{month}</strong>{' '}
+                <strong className="font-semibold text-[#1C2724]">
+                  {month}
+                  {isNextYear && (
+                    <span className="font-normal text-[#5C6360]"> (next year)</span>
+                  )}
+                </strong>{' '}
                 {getMonthCalloutText(month)}
               </p>
             ))}

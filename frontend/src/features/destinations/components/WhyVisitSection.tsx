@@ -315,7 +315,7 @@ const WhyVisitSection: React.FC<WhyVisitSectionProps> = ({
           {/* Main Heading */}
           <h2
             id="why-visit-heading"
-            className="font-playfair font-bold text-3xl sm:text-5xl lg:text-[3.35rem] leading-[1.12] tracking-tight text-[#0D2535]"
+            className="font-playfair font-bold text-3xl sm:text-4xl lg:text-[2.6rem] leading-[1.15] tracking-tight text-[#0D2535]"
           >
             {heading}
           </h2>

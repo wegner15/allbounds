@@ -36,7 +36,7 @@ const InteractiveMapSection: React.FC<InteractiveMapSectionProps> = ({ country }
           <MapPin className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
         </div>
         <div>
-          <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-charcoal font-playfair">
+          <h2 className="text-3xl sm:text-4xl lg:text-[2.6rem] leading-[1.15] tracking-tight font-bold text-charcoal font-playfair">
             Explore {country.name}
           </h2>
           <p className="text-sm text-gray-600 mt-1">Interactive map with attractions</p>

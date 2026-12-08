@@ -61,7 +61,7 @@ const RelatedDestinationsSection: React.FC<RelatedDestinationsSectionProps> = ({
           <div>
             <h2 
               id="related-destinations-title"
-              className="text-2xl md:text-3xl font-playfair font-bold text-gray-900"
+              className="text-3xl sm:text-4xl lg:text-[2.6rem] leading-[1.15] tracking-tight font-playfair font-bold text-gray-900"
             >
               Similar Destinations
             </h2>

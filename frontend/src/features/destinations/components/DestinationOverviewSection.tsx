@@ -97,7 +97,7 @@ const DestinationOverviewSection: React.FC<DestinationOverviewSectionProps> = Re
         {/* Left Column: Description */}
         <div className={`${mediaAssets.length > 0 ? 'lg:col-span-7' : 'lg:col-span-12'}`}>
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
-            <h2 className="text-3xl md:text-4xl font-playfair font-bold text-gray-900">
+            <h2 className="text-3xl sm:text-4xl lg:text-[2.6rem] leading-[1.15] tracking-tight font-playfair font-bold text-gray-900">
               About {country.name}
             </h2>
 

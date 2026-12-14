@@ -24,6 +24,9 @@ const API_BASE_URL = normalizeBaseUrl(
 const ALLOW_OFFLINE_BUILD = process.env.ALLOW_OFFLINE_BUILD === 'true';
 const PAGE_LIMIT = 100;
 const MAX_PAGES = 50;
+const REQUEST_TIMEOUT_MS = 45000;
+const MAX_RETRIES = 3;
+const FETCH_CONCURRENCY = 3;
 
 const staticRoutes = [
   { path: '/', changefreq: 'daily', priority: '1.0' },
@@ -50,18 +53,21 @@ async function main() {
   await mkdir(publicDir, { recursive: true });
 
   const [regions, countries, packages, hotels, attractions, activities, groupTrips, holidayTypes, blogs, contentPages] =
-    await Promise.all([
-      fetchList('/regions/'),
-      fetchList('/countries/'),
-      fetchList('/packages/'),
-      fetchList('/hotels/'),
-      fetchList('/attractions/'),
-      fetchList('/activities/'),
-      fetchList('/group-trips/'),
-      fetchList('/holiday-types/'),
-      fetchList('/blog/'),
-      fetchList('/content/published'),
-    ]);
+    await fetchListsWithConcurrency(
+      [
+        '/regions/',
+        '/countries/',
+        '/packages/',
+        '/hotels/',
+        '/attractions/',
+        '/activities/',
+        '/group-trips/',
+        '/holiday-types/',
+        '/blog/',
+        '/content/published',
+      ],
+      FETCH_CONCURRENCY
+    );
 
   const urls = [];
 
@@ -148,24 +154,65 @@ function normalizeBaseUrl(value) {
   return value.endsWith('/') ? value.slice(0, -1) : value;
 }
 
+async function fetchListsWithConcurrency(paths, concurrency = FETCH_CONCURRENCY) {
+  const results = new Array(paths.length);
+  let nextIndex = 0;
+
+  async function worker() {
+    while (nextIndex < paths.length) {
+      const current = nextIndex++;
+      results[current] = await fetchList(paths[current]);
+    }
+  }
+
+  await Promise.all(Array.from({ length: Math.min(concurrency, paths.length) }, () => worker()));
+  return results;
+}
+
+async function fetchJsonWithRetry(url, label) {
+  let lastError;
+  for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+    try {
+      const response = await fetch(url, {
+        headers: {
+          Accept: 'application/json',
+        },
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+
+      if (!response.ok) {
+        const err = new Error(`HTTP ${response.status} for ${label}`);
+        if (response.status >= 500 && attempt < MAX_RETRIES) {
+          throw err;
+        }
+        throw Object.assign(err, { fatal: true });
+      }
+
+      return await response.json();
+    } catch (error) {
+      lastError = error;
+      if (error?.fatal || attempt === MAX_RETRIES) {
+        break;
+      }
+      const delayMs = 1500 * attempt;
+      const message = error instanceof Error ? error.message : String(error);
+      console.warn(`Sitemap fetch attempt ${attempt}/${MAX_RETRIES} failed for ${label} (${message}); retrying in ${delayMs}ms...`);
+      await new Promise((r) => setTimeout(r, delayMs));
+    }
+  }
+  throw lastError;
+}
+
 async function fetchList(path) {
   const allItems = [];
 
   for (let page = 0; page < MAX_PAGES; page++) {
     const skip = page * PAGE_LIMIT;
     try {
-      const response = await fetch(joinApiUrl(path, { skip, limit: PAGE_LIMIT }), {
-        headers: {
-          Accept: 'application/json',
-        },
-        signal: AbortSignal.timeout(15000),
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status} for ${path} (skip=${skip}, limit=${PAGE_LIMIT})`);
-      }
-
-      const data = await response.json();
+      const data = await fetchJsonWithRetry(
+        joinApiUrl(path, { skip, limit: PAGE_LIMIT }),
+        `${path} (skip=${skip}, limit=${PAGE_LIMIT})`
+      );
       const pageItems = normalizeList(data);
       allItems.push(...pageItems);
 

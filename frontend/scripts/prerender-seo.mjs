@@ -22,6 +22,9 @@ const API_BASE_URL = (
 const ALLOW_OFFLINE_BUILD = process.env.ALLOW_OFFLINE_BUILD === 'true';
 const PAGE_LIMIT = 100;
 const MAX_PAGES = 50;
+const REQUEST_TIMEOUT_MS = 45000;
+const MAX_RETRIES = 3;
+const FETCH_CONCURRENCY = 3;
 
 const CLOUDFLARE_DELIVERY_URL = 'https://imagedelivery.net/4J4CgzUI_LpQRpA_N1TErQ';
 const DEFAULT_OG_IMAGE = `${SITE_URL}/logo/og-default.png`;
@@ -449,6 +452,53 @@ const destinationCategories = [
   },
 ];
 
+async function fetchListsWithConcurrency(paths, concurrency = FETCH_CONCURRENCY) {
+  const results = new Array(paths.length);
+  let nextIndex = 0;
+
+  async function worker() {
+    while (nextIndex < paths.length) {
+      const current = nextIndex++;
+      results[current] = await fetchList(paths[current]);
+    }
+  }
+
+  await Promise.all(Array.from({ length: Math.min(concurrency, paths.length) }, () => worker()));
+  return results;
+}
+
+async function fetchJsonWithRetry(url, label) {
+  let lastError;
+  for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+    try {
+      const res = await fetch(url, {
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+
+      if (!res.ok) {
+        const err = new Error(`HTTP ${res.status} for ${label}`);
+        if (res.status >= 500 && attempt < MAX_RETRIES) {
+          throw err;
+        }
+        throw Object.assign(err, { fatal: true });
+      }
+
+      return await res.json();
+    } catch (err) {
+      lastError = err;
+      if (err?.fatal || attempt === MAX_RETRIES) {
+        break;
+      }
+      const delayMs = 1500 * attempt;
+      const message = err instanceof Error ? err.message : String(err);
+      console.warn(`[prerender-seo] Fetch attempt ${attempt}/${MAX_RETRIES} failed for ${label} (${message}); retrying in ${delayMs}ms...`);
+      await new Promise((r) => setTimeout(r, delayMs));
+    }
+  }
+  throw lastError;
+}
+
 async function fetchList(path) {
   const allItems = [];
   const normalizedBase = API_BASE_URL.endsWith('/') ? API_BASE_URL : `${API_BASE_URL}/`;
@@ -461,16 +511,10 @@ async function fetchList(path) {
     url.searchParams.set('limit', String(PAGE_LIMIT));
 
     try {
-      const res = await fetch(url.toString(), {
-        headers: { Accept: 'application/json' },
-        signal: AbortSignal.timeout(15000),
-      });
-
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status} for ${path} (skip=${skip}, limit=${PAGE_LIMIT})`);
-      }
-
-      const data = await res.json();
+      const data = await fetchJsonWithRetry(
+        url.toString(),
+        `${path} (skip=${skip}, limit=${PAGE_LIMIT})`
+      );
       const pageItems = Array.isArray(data) ? data : (data && Array.isArray(data.items) ? data.items : []);
       allItems.push(...pageItems);
 
@@ -650,17 +694,21 @@ async function main() {
   }
 
   // 2. Fetch dynamic entities from backend API
-  const [packages, blogs, countries, hotels, activities, attractions, groupTrips, regions, holidayTypes] = await Promise.all([
-    fetchList('/packages/'),
-    fetchList('/blog/'),
-    fetchList('/countries/'),
-    fetchList('/hotels/'),
-    fetchList('/activities/'),
-    fetchList('/attractions/'),
-    fetchList('/group-trips/'),
-    fetchList('/regions/'),
-    fetchList('/holiday-types/'),
-  ]);
+  const [packages, blogs, countries, hotels, activities, attractions, groupTrips, regions, holidayTypes] =
+    await fetchListsWithConcurrency(
+      [
+        '/packages/',
+        '/blog/',
+        '/countries/',
+        '/hotels/',
+        '/activities/',
+        '/attractions/',
+        '/group-trips/',
+        '/regions/',
+        '/holiday-types/',
+      ],
+      FETCH_CONCURRENCY
+    );
 
   // Packages
   for (const pkg of packages) {

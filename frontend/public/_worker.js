@@ -2707,6 +2707,76 @@ const COLLECTION_HUBS = {
 /*  HTML Shell Injection                                                      */
 /* -------------------------------------------------------------------------- */
 
+const SSR_SHELL_STYLES = `    <style id="allbounds-ssr-styles">
+      .allbounds-ssr-content {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+      .allbounds-ssr-loader {
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1.25rem;
+        background-color: #FAFAFA;
+        color: #2D3748;
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      }
+      .allbounds-ssr-loader-logo {
+        height: 44px;
+        width: auto;
+        object-fit: contain;
+      }
+      .allbounds-ssr-spinner {
+        width: 28px;
+        height: 28px;
+        border-radius: 9999px;
+        border: 2.5px solid #E2E8F0;
+        border-top-color: #8fbac0;
+        animation: allbounds-ssr-spin 0.75s linear infinite;
+      }
+      @keyframes allbounds-ssr-spin {
+        to { transform: rotate(360deg); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .allbounds-ssr-spinner { animation: none; }
+      }
+    </style>
+    <noscript>
+      <style>
+        .allbounds-ssr-loader { display: none !important; }
+        .allbounds-ssr-content {
+          position: static !important;
+          width: auto !important;
+          height: auto !important;
+          margin: 0 auto !important;
+          padding: 2rem 1.25rem !important;
+          max-width: 56rem !important;
+          overflow: visible !important;
+          clip: auto !important;
+          white-space: normal !important;
+          font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+          line-height: 1.6;
+          color: #2D3748;
+        }
+      </style>
+    </noscript>`;
+
+function renderSsrLoadingShell() {
+  return `      <div class="allbounds-ssr-loader" aria-hidden="true">
+        <img src="/logo/main_logo.png" alt="" class="allbounds-ssr-loader-logo" />
+        <div class="allbounds-ssr-spinner"></div>
+      </div>`;
+}
+
 function replaceOrInject(html, pattern, tag) {
   if (pattern.test(html)) {
     return html.replace(pattern, () => tag);
@@ -2810,9 +2880,14 @@ function injectSsrIntoShell(templateHtml, pageData) {
     html = html.replace('</head>', () => `${scriptTag}\n  </head>`);
   }
 
-  // Inject semantic HTML inside <div id="root">...</div> (React createRoot replaces it on hydration)
+  // Inject semantic HTML inside <div id="root">...</div> (React createRoot replaces it on hydration).
+  // Visually hide the semantic fallback for JS browsers and show a clean branded loading state
+  // so users never see a flash of unstyled crawler text before the SPA mounts.
   if (pageData.bodyHtml) {
-    const rootReplacement = `<div id="root">\n${pageData.bodyHtml}\n    </div>`;
+    if (!/id="allbounds-ssr-styles"/i.test(html)) {
+      html = html.replace('</head>', () => `${SSR_SHELL_STYLES}\n  </head>`);
+    }
+    const rootReplacement = `<div id="root">\n${renderSsrLoadingShell()}\n      <div class="allbounds-ssr-content">\n${pageData.bodyHtml}\n      </div>\n    </div>`;
     if (/<div\s+id="root"[^>]*>[\s\S]*?<\/div>/i.test(html)) {
       html = html.replace(/<div\s+id="root"[^>]*>[\s\S]*?<\/div>/i, () => rootReplacement);
     } else {

@@ -350,7 +350,10 @@ test('Homepage / returns canonical, TravelAgency + WebSite @graph JSON-LD, seman
 
   const html = await res.text();
   assert.match(html, /<link rel="canonical" href="https:\/\/allboundvacations\.com\/" \/>/);
-  assert.match(html, /<h1>Allbound Vacations — Tailor-Made African Safaris/);
+  assert.match(html, /<style id="allbounds-ssr-styles">/);
+  assert.match(html, /<noscript>[\s\S]*\.allbounds-ssr-loader\s*\{\s*display:\s*none\s*!important;\s*\}/);
+  assert.match(html, /<div class="allbounds-ssr-loader" aria-hidden="true">/);
+  assert.match(html, /<div class="allbounds-ssr-content">[\s\S]*<h1>Allbound Vacations — Tailor-Made African Safaris/);
   assert.match(html, /href="\/destinations\/uganda\/"/);
   assert.match(html, /href="\/packages\/uganda\/bwindi-gorilla-safari\/"/);
 

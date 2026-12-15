@@ -650,7 +650,7 @@ export const DestinationExplorer: React.FC<DestinationExplorerProps> = ({
                 <>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
                     {filteredAttractions.slice(0, attractionVisibleCount).map((attr: any) => (
-                      <AttractionCard key={attr.id} attraction={attr as any} />
+                      <AttractionCard key={attr.id} attraction={attr as any} countrySlug={destinationSlug} />
                     ))}
                   </div>
                   {filteredAttractions.length > attractionVisibleCount && (
@@ -703,7 +703,7 @@ export const DestinationExplorer: React.FC<DestinationExplorerProps> = ({
                 <>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 4xl:grid-cols-5 gap-6">
                     {filteredActivities.slice(0, activityVisibleCount).map((act: any) => (
-                      <ActivityCard key={act.id} activity={act} />
+                      <ActivityCard key={act.id} activity={act} countrySlug={destinationSlug} />
                     ))}
                   </div>
                   {filteredActivities.length > activityVisibleCount && (
@@ -756,7 +756,7 @@ export const DestinationExplorer: React.FC<DestinationExplorerProps> = ({
                 <>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 4xl:grid-cols-5 gap-6">
                     {filteredPackages.slice(0, packageVisibleCount).map((pkg: any) => (
-                      <PackageCard key={pkg.id} package={pkg} />
+                      <PackageCard key={pkg.id} package={pkg} countrySlug={destinationSlug} />
                     ))}
                   </div>
                   {filteredPackages.length > packageVisibleCount && (
@@ -1129,8 +1129,8 @@ export const DestinationExplorer: React.FC<DestinationExplorerProps> = ({
                         onClick={() => {
                           if (onTabChange) onTabChange(cat.id);
                           else {
-                            if (cat.id === 'all') navigate(`/destinations/${destinationSlug}`);
-                            else navigate(`/destinations/${destinationSlug}/${cat.id}`);
+                            if (cat.id === 'all') navigate(`/destinations/${destinationSlug}/`);
+                            else navigate(`/destinations/${destinationSlug}/${cat.id}/`);
                           }
                         }}
                         className={`w-full flex items-center justify-between text-xs px-3 py-2 rounded-lg font-medium transition-all text-left cursor-pointer ${
@@ -1200,17 +1200,17 @@ export const DestinationExplorer: React.FC<DestinationExplorerProps> = ({
 
                   {activeTab === 'packages' &&
                     (visibleCategoryItems as typeof filteredPackages).map((pkg) => (
-                      <PackageCard key={pkg.id} package={pkg} />
+                      <PackageCard key={pkg.id} package={pkg} countrySlug={destinationSlug} />
                     ))}
 
                   {activeTab === 'activities' &&
                     (visibleCategoryItems as typeof filteredActivities).map((act) => (
-                      <ActivityCard key={act.id} activity={act} />
+                      <ActivityCard key={act.id} activity={act} countrySlug={destinationSlug} />
                     ))}
 
                   {activeTab === 'attractions' &&
                     (visibleCategoryItems as typeof filteredAttractions).map((attr) => (
-                      <AttractionCard key={attr.id} attraction={attr as any} />
+                      <AttractionCard key={attr.id} attraction={attr as any} countrySlug={destinationSlug} />
                     ))}
                 </div>
               ) : (

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAttractions, type Attraction } from '../../lib/hooks/useAttractions';
 import { getImageUrlWithFallback, IMAGE_VARIANTS } from '../../utils/imageUtils';
 import { MapPin, Landmark } from 'lucide-react';
+import { getAttractionUrl } from '../../lib/urls';
 
 interface SimilarAttractionsProps {
   currentAttractionId: number;
@@ -87,13 +88,12 @@ const SimilarAttractions: React.FC<SimilarAttractionsProps> = ({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         {similarAttractions.map((att: Attraction) => {
-          const countrySlug = att.country?.slug || 'explore';
           const imageUrl = getAttractionImageUrl(att);
 
           return (
             <Link
               key={att.id}
-              to={`/attractions/${att.slug}/`}
+              to={getAttractionUrl(att)}
               className="group bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-xl border border-gray-100 transition-all duration-300 flex flex-col"
             >
               <div className="relative h-48 overflow-hidden bg-gray-100">

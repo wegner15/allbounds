@@ -89,7 +89,7 @@ async function main() {
   for (const item of packages) {
     if (item?.slug) {
       const canonicalPath = item.country?.slug
-        ? `/packages/${item.country.slug}/${item.slug}`
+        ? `/destinations/${item.country.slug}/packages/${item.slug}`
         : `/packages/${item.slug}`;
       urls.push(makeUrl(canonicalPath, item.updated_at, 'weekly', '0.9'));
     }
@@ -98,21 +98,33 @@ async function main() {
   // Canonical hotel URLs only (no duplicates)
   for (const item of hotels) {
     if (item?.slug) {
-      urls.push(makeUrl(`/hotels/${item.slug}`, item.updated_at, 'weekly', '0.7'));
+      const canonicalPath = item.country?.slug
+        ? `/destinations/${item.country.slug}/hotels/${item.slug}`
+        : `/hotels/${item.slug}`;
+      urls.push(makeUrl(canonicalPath, item.updated_at, 'weekly', '0.7'));
     }
   }
 
   // Canonical attraction URLs only (no duplicates)
   for (const item of attractions) {
     if (item?.slug) {
-      urls.push(makeUrl(`/attractions/${item.slug}`, item.updated_at, 'weekly', '0.7'));
+      const canonicalPath = item.country?.slug
+        ? `/destinations/${item.country.slug}/attractions/${item.slug}`
+        : `/attractions/${item.slug}`;
+      urls.push(makeUrl(canonicalPath, item.updated_at, 'weekly', '0.7'));
     }
   }
 
   // Canonical activity URLs only (no duplicates)
   for (const item of activities) {
     if (item?.slug) {
-      urls.push(makeUrl(`/activities/${item.slug}`, item.updated_at, 'weekly', '0.7'));
+      const primaryCountrySlug =
+        (Array.isArray(item.countries) ? item.countries.find((c) => c?.slug)?.slug : null) ||
+        item.country?.slug;
+      const canonicalPath = primaryCountrySlug
+        ? `/destinations/${primaryCountrySlug}/activities/${item.slug}`
+        : `/activities/${item.slug}`;
+      urls.push(makeUrl(canonicalPath, item.updated_at, 'weekly', '0.7'));
     }
   }
 

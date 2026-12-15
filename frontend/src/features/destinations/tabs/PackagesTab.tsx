@@ -60,7 +60,7 @@ const PackagesTab: React.FC<PackagesTabProps> = ({
             <h2 className="text-2xl font-playfair font-bold text-gray-900 mb-6">{sectionTitle}</h2>
             <PaginatedGrid
                 items={displayPackages}
-                renderItem={(pkg: any) => <PackageCard package={pkg} />}
+                renderItem={(pkg: any) => <PackageCard package={pkg} countrySlug={destinationSlug} />}
                 emptyMessage="No packages available for this destination yet."
                 itemsPerPage={preview ? 9 : 9}
                 showPagination={!preview}

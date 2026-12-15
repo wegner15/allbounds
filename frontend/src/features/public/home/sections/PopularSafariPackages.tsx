@@ -6,6 +6,7 @@ import { usePopularTrips } from '../../hooks/usePopularTrips';
 import { useCountriesWithPackages } from '../../hooks/useRecommendedHotels';
 import { getImageUrlWithFallback, IMAGE_VARIANTS } from '../../../../utils/imageUtils';
 import FromPriceDisplay from '../../../../components/ui/FromPriceDisplay';
+import { getPackageUrl } from '../../../../lib/urls';
 
 const PopularSafariPackages: React.FC = () => {
   const { data: availableCountries, isLoading: countriesLoading } = useCountriesWithPackages('safari', true);
@@ -129,7 +130,7 @@ const PopularSafariPackages: React.FC = () => {
                   key={trip.id}
                   className="bg-white rounded-2xl overflow-hidden border border-gray-100 shadow-sm hover:shadow-xl transition-all duration-300 group flex flex-col flex-shrink-0 w-80 snap-start"
                 >
-                  <Link to={trip.country?.slug ? `/packages/${trip.country.slug}/${trip.slug}/` : `/packages/${trip.slug}/`} className="relative block overflow-hidden">
+                  <Link to={getPackageUrl(trip, availableCountries?.find((c) => c.name === activeTab)?.slug)} className="relative block overflow-hidden">
                     <img
                       src={getImageUrlWithFallback(
                         trip.image_id,
@@ -176,7 +177,7 @@ const PopularSafariPackages: React.FC = () => {
                       </div>
                     </div>
 
-                    <Link to={trip.country?.slug ? `/packages/${trip.country.slug}/${trip.slug}/` : `/packages/${trip.slug}/`}>
+                    <Link to={getPackageUrl(trip, availableCountries?.find((c) => c.name === activeTab)?.slug)}>
                       <h3 className="font-bold text-lg text-gray-900 line-clamp-1 group-hover:text-amber-600 transition-colors">
                         {trip.name}
                       </h3>
@@ -207,7 +208,7 @@ const PopularSafariPackages: React.FC = () => {
                         className="text-left"
                       />
                       <Link
-                        to={trip.country?.slug ? `/packages/${trip.country.slug}/${trip.slug}/` : `/packages/${trip.slug}/`}
+                        to={getPackageUrl(trip, availableCountries?.find((c) => c.name === activeTab)?.slug)}
                         className="px-3.5 py-1.5 bg-amber-50 text-amber-700 hover:bg-amber-600 hover:text-white rounded-lg text-xs font-bold transition-colors"
                       >
                         View Details

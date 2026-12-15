@@ -393,6 +393,7 @@ const router = createBrowserRouter([
       { path: 'countries/:slug', element: <CountrySlugRedirect /> },
       { path: 'countries', element: <Navigate to="/destinations/" replace /> },
       { path: 'packages', element: <PackagesPage /> },
+      { path: 'destinations/:destination/packages/:slug', element: <PackageDetailPageNew /> },
       { path: 'packages/:destination/:slug', element: <PackageDetailPageNew /> },
       { path: 'packages/:slug', element: <PackageDetailPageNew /> },
       { path: 'packages-old/:slug', element: <PackageDetailPage /> },

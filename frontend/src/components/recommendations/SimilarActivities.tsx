@@ -4,6 +4,7 @@ import { useActivities } from '../../lib/hooks/useActivities';
 import { getImageUrlWithFallback, IMAGE_VARIANTS } from '../../utils/imageUtils';
 import { MapPin, Compass } from 'lucide-react';
 import type { ActivityResponse } from '../../lib/types/api';
+import { getActivityUrl } from '../../lib/urls';
 
 interface SimilarActivitiesProps {
   currentActivitySlug: string;
@@ -89,13 +90,12 @@ const SimilarActivities: React.FC<SimilarActivitiesProps> = ({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         {similarActivities.map((act: ActivityResponse) => {
           const primaryCountry = act.countries?.[0];
-          const countrySlug = primaryCountry?.slug || 'explore';
           const imageUrl = getActivityImageUrl(act);
 
           return (
             <Link
               key={act.id}
-              to={`/activities/${act.slug}/`}
+              to={getActivityUrl(act)}
               className="group bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-xl border border-gray-100 transition-all duration-300 flex flex-col"
             >
               <div className="relative h-48 overflow-hidden bg-gray-100">

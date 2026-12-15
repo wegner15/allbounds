@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import DOMPurify from 'dompurify';
 import SeoHead from '../../../components/seo/SeoHead';
 import { buildCollectionPageGraph } from '../../../lib/schema-builders';
+import { getAttractionUrl } from '../../../lib/urls';
 import { useAttractions } from '../../../lib/hooks/useAttractions';
 import { getImageUrlWithFallback, IMAGE_VARIANTS } from '../../../utils/imageUtils';
 
@@ -192,7 +193,7 @@ const AttractionListPage: React.FC = () => {
           canonicalPath: '/attractions/',
           items: filteredAttractions.slice(0, 30).map((a) => ({
             name: a.name,
-            url: `/attractions/${a.slug}/`,
+            url: getAttractionUrl(a),
             description: a.description,
             image: a.cover_image || a.image_id ? getImageUrlWithFallback(a.cover_image || a.image_id, IMAGE_VARIANTS.MEDIUM) : undefined,
           })),
@@ -292,7 +293,7 @@ const AttractionListPage: React.FC = () => {
           <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
             {filteredAttractions.map((attraction) => (
               <div key={attraction.id} className="bg-white rounded-2xl shadow-lg overflow-hidden group transform hover:-translate-y-1 transition-all duration-300 flex flex-col">
-                <Link to={`/attractions/${attraction.slug}/`} className="block h-64 md:h-72 overflow-hidden">
+                <Link to={getAttractionUrl(attraction)} className="block h-64 md:h-72 overflow-hidden">
                   <img
                     src={getImageUrlWithFallback(attraction.cover_image || attraction.image_id, IMAGE_VARIANTS.LARGE, '/home-heros/hero1.jpeg')}
                     alt={attraction.name}
@@ -318,7 +319,7 @@ const AttractionListPage: React.FC = () => {
                       {attraction.price ? `${formatPrice(attraction.price)}` : 'Free'}
                     </p>
                     <Link
-                      to={`/attractions/${attraction.slug}/`}
+                      to={getAttractionUrl(attraction)}
                       className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-blue-700 transition-colors"
                     >
                       View Details

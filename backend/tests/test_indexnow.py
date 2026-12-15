@@ -38,7 +38,7 @@ def test_build_public_url_normalizes_trailing_slash():
             "package",
             "bwindi-gorilla-safari",
             "uganda",
-            "https://allboundvacations.com/packages/uganda/bwindi-gorilla-safari/",
+            "https://allboundvacations.com/destinations/uganda/packages/bwindi-gorilla-safari/",
         ),
         (
             "package",
@@ -61,14 +61,32 @@ def test_build_public_url_normalizes_trailing_slash():
         (
             "hotel",
             "serena-kampala",
+            "uganda",
+            "https://allboundvacations.com/destinations/uganda/hotels/serena-kampala/",
+        ),
+        (
+            "hotel",
+            "serena-kampala",
             None,
             "https://allboundvacations.com/hotels/serena-kampala/",
         ),
         (
             "attraction",
             "murchison-falls",
+            "uganda",
+            "https://allboundvacations.com/destinations/uganda/attractions/murchison-falls/",
+        ),
+        (
+            "attraction",
+            "murchison-falls",
             None,
             "https://allboundvacations.com/attractions/murchison-falls/",
+        ),
+        (
+            "activity",
+            "gorilla-trekking",
+            "rwanda",
+            "https://allboundvacations.com/destinations/rwanda/activities/gorilla-trekking/",
         ),
         (
             "activity",
@@ -179,7 +197,7 @@ def test_submit_urls_to_indexnow_success(monkeypatch):
     mock_response = MagicMock(status_code=200, text="OK")
     with patch("app.services.indexnow.httpx.post", return_value=mock_response) as mock_post:
         ok = indexnow.submit_urls_to_indexnow(
-            ["https://allboundvacations.com/packages/uganda/bwindi-safari/"]
+            ["https://allboundvacations.com/destinations/uganda/packages/bwindi-safari/"]
         )
 
     assert ok is True
@@ -189,7 +207,7 @@ def test_submit_urls_to_indexnow_success(monkeypatch):
             "host": "allboundvacations.com",
             "key": "testkey1234567890",
             "keyLocation": "https://allboundvacations.com/testkey1234567890.txt",
-            "urlList": ["https://allboundvacations.com/packages/uganda/bwindi-safari/"],
+            "urlList": ["https://allboundvacations.com/destinations/uganda/packages/bwindi-safari/"],
         },
         headers={"Content-Type": "application/json; charset=utf-8"},
         timeout=indexnow.INDEXNOW_TIMEOUT_SECONDS,
@@ -252,14 +270,55 @@ def test_notify_entity_change_schedules_published_package_and_forced_unpublish(m
     )
 
     url = indexnow.notify_entity_change(bg, "package", pkg)
-    assert url == "https://allboundvacations.com/packages/uganda/murchison-3-day/"
+    assert url == "https://allboundvacations.com/destinations/uganda/packages/murchison-3-day/"
     assert len(bg.tasks) == 1
+
+    # Hotel and attraction resolve country.slug
+    hotel = SimpleNamespace(
+        slug="serena-kampala",
+        is_active=True,
+        country=SimpleNamespace(slug="uganda"),
+    )
+    assert (
+        indexnow.notify_entity_change(bg, "hotel", hotel)
+        == "https://allboundvacations.com/destinations/uganda/hotels/serena-kampala/"
+    )
+
+    attraction = SimpleNamespace(
+        slug="murchison-falls",
+        is_active=True,
+        country=SimpleNamespace(slug="uganda"),
+    )
+    assert (
+        indexnow.notify_entity_change(bg, "attraction", attraction)
+        == "https://allboundvacations.com/destinations/uganda/attractions/murchison-falls/"
+    )
+
+    # Activity resolves first country slug, or falls back to flat URL if no countries
+    activity = SimpleNamespace(
+        slug="gorilla-trekking",
+        is_active=True,
+        countries=[SimpleNamespace(slug="uganda"), SimpleNamespace(slug="rwanda")],
+    )
+    assert (
+        indexnow.notify_entity_change(bg, "activity", activity)
+        == "https://allboundvacations.com/destinations/uganda/activities/gorilla-trekking/"
+    )
+    activity_no_country = SimpleNamespace(
+        slug="bird-watching",
+        is_active=True,
+        countries=[],
+    )
+    assert (
+        indexnow.notify_entity_change(bg, "activity", activity_no_country)
+        == "https://allboundvacations.com/activities/bird-watching/"
+    )
 
     # Forced notification on unpublish (status transition)
     unpublished_post = SimpleNamespace(slug="old-post", is_active=True, is_published=False)
     forced_url = indexnow.notify_entity_change(bg, "blog", unpublished_post, force=True)
     assert forced_url == "https://allboundvacations.com/blog/old-post/"
-    assert len(bg.tasks) == 2
+    assert len(bg.tasks) == 6
 
 
 def test_verify_indexnow_key(monkeypatch):

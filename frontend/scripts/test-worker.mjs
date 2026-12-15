@@ -264,7 +264,20 @@ const MOCK_API_RESPONSES = {
       name: 'Gorilla Trekking',
       slug: 'gorilla-trekking',
       summary: 'Guided forest trek to observe mountain gorillas.',
-      countries: [{ id: 1, name: 'Uganda', slug: 'uganda' }],
+      countries: [
+        { id: 1, name: 'Uganda', slug: 'uganda' },
+        { id: 3, name: 'Rwanda', slug: 'rwanda' },
+      ],
+    },
+  },
+  '/api/v1/activities/slug/balloon-safari': {
+    status: 200,
+    body: {
+      id: 4,
+      name: 'Hot Air Balloon Safari',
+      slug: 'balloon-safari',
+      summary: 'Sunrise balloon flight over the African savannah.',
+      countries: [],
     },
   },
   '/api/v1/packages/comprehensive/east-africa-overland': {
@@ -355,7 +368,7 @@ test('Homepage / returns canonical, TravelAgency + WebSite @graph JSON-LD, seman
   assert.match(html, /<div class="allbounds-ssr-loader" aria-hidden="true">/);
   assert.match(html, /<div class="allbounds-ssr-content">[\s\S]*<h1>Allbound Vacations — Tailor-Made African Safaris/);
   assert.match(html, /href="\/destinations\/uganda\/"/);
-  assert.match(html, /href="\/packages\/uganda\/bwindi-gorilla-safari\/"/);
+  assert.match(html, /href="\/destinations\/uganda\/packages\/bwindi-gorilla-safari\/"/);
 
   const jsonLd = extractJsonLd(html);
   assert.equal(jsonLd['@context'], 'https://schema.org');
@@ -382,7 +395,7 @@ test('Package detail route renders full itinerary, pricing table, inclusions, FA
   const { env } = createMockEnv();
 
   const res = await worker.fetch(
-    new Request('https://allboundvacations.com/packages/uganda/bwindi-gorilla-safari/'),
+    new Request('https://allboundvacations.com/destinations/uganda/packages/bwindi-gorilla-safari/'),
     env,
     {}
   );
@@ -394,7 +407,7 @@ test('Package detail route renders full itinerary, pricing table, inclusions, FA
   assert.match(html, /<title>5-Day Bwindi Gorilla Trekking Safari \| Allbound Vacations<\/title>/);
   assert.match(
     html,
-    /<link rel="canonical" href="https:\/\/allboundvacations\.com\/packages\/uganda\/bwindi-gorilla-safari\/" \/>/
+    /<link rel="canonical" href="https:\/\/allboundvacations\.com\/destinations\/uganda\/packages\/bwindi-gorilla-safari\/" \/>/
   );
   // Semantic body assertions
   assert.match(html, /<dl>[\s\S]*5 Days[\s\S]*\$2,450 per person[\s\S]*<\/dl>/);
@@ -402,6 +415,8 @@ test('Package detail route renders full itinerary, pricing table, inclusions, FA
   assert.match(html, /<table>[\s\S]*Low Season[\s\S]*\$2,450[\s\S]*Peak Season[\s\S]*\$2,950[\s\S]*<\/table>/);
   assert.match(html, /Uganda Gorilla Trekking Permit \(\$800\)/);
   assert.match(html, /<details open><summary>How much does a Uganda gorilla trekking permit cost\?<\/summary>/);
+  assert.match(html, /href="\/destinations\/uganda\/hotels\/clouds-mountain-gorilla-lodge\/"/);
+  assert.match(html, /href="\/destinations\/uganda\/attractions\/bwindi-impenetrable-forest\/"/);
 
   // Unified @graph JSON-LD assertions
   const jsonLd = extractJsonLd(html);
@@ -411,7 +426,7 @@ test('Package detail route renders full itinerary, pricing table, inclusions, FA
 
   assert.ok(trip, 'TouristTrip node missing');
   assert.equal(trip.provider['@id'], 'https://allboundvacations.com/#organization');
-  assert.equal(trip.url, 'https://allboundvacations.com/packages/uganda/bwindi-gorilla-safari/');
+  assert.equal(trip.url, 'https://allboundvacations.com/destinations/uganda/packages/bwindi-gorilla-safari/');
   assert.equal(trip.offers['@type'], 'AggregateOffer');
   assert.equal(trip.offers.lowPrice, 2450);
   assert.equal(trip.offers.highPrice, 2950);
@@ -422,9 +437,19 @@ test('Package detail route renders full itinerary, pricing table, inclusions, FA
   assert.equal(faq.mainEntity.length, 1);
 
   assert.ok(breadcrumb, 'BreadcrumbList node missing');
-  for (const item of breadcrumb.itemListElement) {
-    assert.ok(item.item.endsWith('/'), `Breadcrumb URL must end with trailing slash: ${item.item}`);
-  }
+  assert.deepEqual(
+    breadcrumb.itemListElement.map((i) => ({ name: i.name, item: i.item })),
+    [
+      { name: 'Home', item: 'https://allboundvacations.com/' },
+      { name: 'Destinations', item: 'https://allboundvacations.com/destinations/' },
+      { name: 'Uganda', item: 'https://allboundvacations.com/destinations/uganda/' },
+      { name: 'Tour Packages', item: 'https://allboundvacations.com/destinations/uganda/packages/' },
+      {
+        name: '5-Day Bwindi Gorilla Trekking Safari',
+        item: 'https://allboundvacations.com/destinations/uganda/packages/bwindi-gorilla-safari/',
+      },
+    ]
+  );
 });
 
 test('Blog detail sanitizes dangerous HTML and outputs BlogPosting JSON-LD', async () => {
@@ -450,7 +475,7 @@ test('Blog detail sanitizes dangerous HTML and outputs BlogPosting JSON-LD', asy
   assert.equal(post.publisher['@id'], 'https://allboundvacations.com/#organization');
 });
 
-test('Country and Hotel details render TouristDestination/FAQPage and Hotel JSON-LD', async () => {
+test('Country, Hotel, Attraction, and Activity canonical routes render hierarchical canonicals, BreadcrumbList, and JSON-LD', async () => {
   installMockFetch();
   const { env } = createMockEnv();
 
@@ -465,18 +490,104 @@ test('Country and Hotel details render TouristDestination/FAQPage and Hotel JSON
   assert.ok(countryLd['@graph'].some((n) => n['@type'] === 'TouristDestination'));
   assert.ok(countryLd['@graph'].some((n) => n['@type'] === 'FAQPage'));
   assert.match(countryHtml, /Best Time to Visit Uganda/);
+  assert.match(countryHtml, /href="\/destinations\/uganda\/packages\/bwindi-gorilla-safari\/"/);
+  assert.match(countryHtml, /href="\/destinations\/uganda\/hotels\/clouds-mountain-gorilla-lodge\/"/);
+  assert.match(countryHtml, /href="\/destinations\/uganda\/attractions\/bwindi-impenetrable-forest\/"/);
+  assert.match(countryHtml, /href="\/destinations\/uganda\/activities\/gorilla-trekking\/"/);
 
+  // Hotel canonical route
   const hotelRes = await worker.fetch(
-    new Request('https://allboundvacations.com/hotels/clouds-mountain-gorilla-lodge/'),
+    new Request('https://allboundvacations.com/destinations/uganda/hotels/clouds-mountain-gorilla-lodge/'),
     env,
     {}
   );
   assert.equal(hotelRes.status, 200);
   const hotelHtml = await hotelRes.text();
+  assert.match(
+    hotelHtml,
+    /<link rel="canonical" href="https:\/\/allboundvacations\.com\/destinations\/uganda\/hotels\/clouds-mountain-gorilla-lodge\/" \/>/
+  );
   const hotelLd = extractJsonLd(hotelHtml);
   const hotelNode = hotelLd['@graph'].find((n) => n['@type'] === 'Hotel');
+  const hotelBreadcrumb = hotelLd['@graph'].find((n) => n['@type'] === 'BreadcrumbList');
   assert.ok(hotelNode);
+  assert.equal(hotelNode.url, 'https://allboundvacations.com/destinations/uganda/hotels/clouds-mountain-gorilla-lodge/');
   assert.equal(hotelNode.starRating.ratingValue, 5);
+  assert.deepEqual(
+    hotelBreadcrumb.itemListElement.map((i) => ({ name: i.name, item: i.item })),
+    [
+      { name: 'Home', item: 'https://allboundvacations.com/' },
+      { name: 'Destinations', item: 'https://allboundvacations.com/destinations/' },
+      { name: 'Uganda', item: 'https://allboundvacations.com/destinations/uganda/' },
+      { name: 'Hotels', item: 'https://allboundvacations.com/destinations/uganda/hotels/' },
+      {
+        name: 'Clouds Mountain Gorilla Lodge',
+        item: 'https://allboundvacations.com/destinations/uganda/hotels/clouds-mountain-gorilla-lodge/',
+      },
+    ]
+  );
+
+  // Attraction canonical route
+  const attrRes = await worker.fetch(
+    new Request('https://allboundvacations.com/destinations/uganda/attractions/bwindi-impenetrable-forest/'),
+    env,
+    {}
+  );
+  assert.equal(attrRes.status, 200);
+  const attrHtml = await attrRes.text();
+  assert.match(
+    attrHtml,
+    /<link rel="canonical" href="https:\/\/allboundvacations\.com\/destinations\/uganda\/attractions\/bwindi-impenetrable-forest\/" \/>/
+  );
+  const attrLd = extractJsonLd(attrHtml);
+  const attrNode = attrLd['@graph'].find((n) => n['@type'] === 'TouristAttraction');
+  const attrBreadcrumb = attrLd['@graph'].find((n) => n['@type'] === 'BreadcrumbList');
+  assert.ok(attrNode);
+  assert.equal(attrNode.url, 'https://allboundvacations.com/destinations/uganda/attractions/bwindi-impenetrable-forest/');
+  assert.deepEqual(
+    attrBreadcrumb.itemListElement.map((i) => ({ name: i.name, item: i.item })),
+    [
+      { name: 'Home', item: 'https://allboundvacations.com/' },
+      { name: 'Destinations', item: 'https://allboundvacations.com/destinations/' },
+      { name: 'Uganda', item: 'https://allboundvacations.com/destinations/uganda/' },
+      { name: 'Attractions', item: 'https://allboundvacations.com/destinations/uganda/attractions/' },
+      {
+        name: 'Bwindi Impenetrable Forest',
+        item: 'https://allboundvacations.com/destinations/uganda/attractions/bwindi-impenetrable-forest/',
+      },
+    ]
+  );
+
+  // Activity canonical route (uses countries[0] = uganda)
+  const actRes = await worker.fetch(
+    new Request('https://allboundvacations.com/destinations/uganda/activities/gorilla-trekking/'),
+    env,
+    {}
+  );
+  assert.equal(actRes.status, 200);
+  const actHtml = await actRes.text();
+  assert.match(
+    actHtml,
+    /<link rel="canonical" href="https:\/\/allboundvacations\.com\/destinations\/uganda\/activities\/gorilla-trekking\/" \/>/
+  );
+  const actLd = extractJsonLd(actHtml);
+  const actNode = actLd['@graph'].find((n) => n['@type'] === 'TouristAttraction');
+  const actBreadcrumb = actLd['@graph'].find((n) => n['@type'] === 'BreadcrumbList');
+  assert.ok(actNode);
+  assert.equal(actNode.url, 'https://allboundvacations.com/destinations/uganda/activities/gorilla-trekking/');
+  assert.deepEqual(
+    actBreadcrumb.itemListElement.map((i) => ({ name: i.name, item: i.item })),
+    [
+      { name: 'Home', item: 'https://allboundvacations.com/' },
+      { name: 'Destinations', item: 'https://allboundvacations.com/destinations/' },
+      { name: 'Uganda', item: 'https://allboundvacations.com/destinations/uganda/' },
+      { name: 'Activities', item: 'https://allboundvacations.com/destinations/uganda/activities/' },
+      {
+        name: 'Gorilla Trekking',
+        item: 'https://allboundvacations.com/destinations/uganda/activities/gorilla-trekking/',
+      },
+    ]
+  );
 });
 
 test('Missing slug (API 404) returns true HTTP 404 with 404.html instead of soft-200', async () => {
@@ -486,7 +597,9 @@ test('Missing slug (API 404) returns true HTTP 404 with 404.html instead of soft
   for (const path of [
     '/packages/non-existent-tour/',
     '/packages/uganda/non-existent-tour/',
+    '/destinations/uganda/packages/non-existent-tour/',
     '/hotels/missing-hotel/',
+    '/destinations/uganda/hotels/missing-hotel/',
     '/destinations/atlantis/',
   ]) {
     const res = await worker.fetch(new Request(`https://allboundvacations.com${path}`), env, {});
@@ -532,18 +645,23 @@ test('Non-public routes (/admin/, /assets/..., /robots.txt, /sign/..., /verify/.
   }
 });
 
-test('Legacy /stays and /stays/ routes 308-redirect to /hotels/', async () => {
+test('Legacy /stays, /stays/, and /countries routes 301-redirect to canonical hubs', async () => {
   installMockFetch();
   const { env } = createMockEnv();
 
-  for (const path of ['/stays', '/stays/']) {
+  for (const [path, target] of [
+    ['/stays', 'https://allboundvacations.com/hotels/'],
+    ['/stays/', 'https://allboundvacations.com/hotels/'],
+    ['/countries', 'https://allboundvacations.com/destinations/'],
+    ['/countries/', 'https://allboundvacations.com/destinations/'],
+  ]) {
     const res = await worker.fetch(new Request(`https://allboundvacations.com${path}`), env, {});
-    assert.equal(res.status, 308, `Expected HTTP 308 for ${path}`);
-    assert.equal(res.headers.get('Location'), 'https://allboundvacations.com/hotels/');
+    assert.equal(res.status, 301, `Expected HTTP 301 for ${path}`);
+    assert.equal(res.headers.get('Location'), target);
   }
 });
 
-test('Duplicate entity routes 308-redirect to single canonical trailing-slash URLs without looping', async () => {
+test('Legacy flat, 2-segment, and wrong-country routes 301-redirect in 1 hop to canonical hierarchical URLs without looping', async () => {
   installMockFetch();
   const { env } = createMockEnv();
 
@@ -554,19 +672,34 @@ test('Duplicate entity routes 308-redirect to single canonical trailing-slash UR
     ['/destinations/countries/uganda/', 'https://allboundvacations.com/destinations/uganda/'],
     ['/destinations/regions/east-africa', 'https://allboundvacations.com/regions/east-africa/'],
     ['/destinations/regions/east-africa/', 'https://allboundvacations.com/regions/east-africa/'],
-    ['/hotels/uganda/clouds-mountain-gorilla-lodge', 'https://allboundvacations.com/hotels/clouds-mountain-gorilla-lodge/'],
-    ['/hotels/uganda/clouds-mountain-gorilla-lodge/', 'https://allboundvacations.com/hotels/clouds-mountain-gorilla-lodge/'],
-    ['/destinations/uganda/hotels/clouds-mountain-gorilla-lodge', 'https://allboundvacations.com/hotels/clouds-mountain-gorilla-lodge/'],
-    ['/destinations/uganda/hotels/clouds-mountain-gorilla-lodge/', 'https://allboundvacations.com/hotels/clouds-mountain-gorilla-lodge/'],
-    ['/attractions/uganda/bwindi-impenetrable-forest', 'https://allboundvacations.com/attractions/bwindi-impenetrable-forest/'],
-    ['/destinations/uganda/attractions/bwindi-impenetrable-forest/', 'https://allboundvacations.com/attractions/bwindi-impenetrable-forest/'],
-    ['/activities/uganda/gorilla-trekking', 'https://allboundvacations.com/activities/gorilla-trekking/'],
-    ['/destinations/uganda/activities/gorilla-trekking/', 'https://allboundvacations.com/activities/gorilla-trekking/'],
+    // Hotels -> /destinations/:country/hotels/:slug/
+    ['/hotels/clouds-mountain-gorilla-lodge', 'https://allboundvacations.com/destinations/uganda/hotels/clouds-mountain-gorilla-lodge/'],
+    ['/hotels/clouds-mountain-gorilla-lodge/', 'https://allboundvacations.com/destinations/uganda/hotels/clouds-mountain-gorilla-lodge/'],
+    ['/hotels/uganda/clouds-mountain-gorilla-lodge', 'https://allboundvacations.com/destinations/uganda/hotels/clouds-mountain-gorilla-lodge/'],
+    ['/hotels/uganda/clouds-mountain-gorilla-lodge/', 'https://allboundvacations.com/destinations/uganda/hotels/clouds-mountain-gorilla-lodge/'],
+    ['/destinations/kenya/hotels/clouds-mountain-gorilla-lodge', 'https://allboundvacations.com/destinations/uganda/hotels/clouds-mountain-gorilla-lodge/'],
+    ['/destinations/kenya/hotels/clouds-mountain-gorilla-lodge/', 'https://allboundvacations.com/destinations/uganda/hotels/clouds-mountain-gorilla-lodge/'],
+    // Attractions -> /destinations/:country/attractions/:slug/
+    ['/attractions/bwindi-impenetrable-forest', 'https://allboundvacations.com/destinations/uganda/attractions/bwindi-impenetrable-forest/'],
+    ['/attractions/bwindi-impenetrable-forest/', 'https://allboundvacations.com/destinations/uganda/attractions/bwindi-impenetrable-forest/'],
+    ['/attractions/uganda/bwindi-impenetrable-forest', 'https://allboundvacations.com/destinations/uganda/attractions/bwindi-impenetrable-forest/'],
+    ['/destinations/kenya/attractions/bwindi-impenetrable-forest/', 'https://allboundvacations.com/destinations/uganda/attractions/bwindi-impenetrable-forest/'],
+    // Activities -> /destinations/:firstCountry/activities/:slug/
+    ['/activities/gorilla-trekking', 'https://allboundvacations.com/destinations/uganda/activities/gorilla-trekking/'],
+    ['/activities/gorilla-trekking/', 'https://allboundvacations.com/destinations/uganda/activities/gorilla-trekking/'],
+    ['/activities/uganda/gorilla-trekking', 'https://allboundvacations.com/destinations/uganda/activities/gorilla-trekking/'],
+    ['/destinations/rwanda/activities/gorilla-trekking/', 'https://allboundvacations.com/destinations/uganda/activities/gorilla-trekking/'],
+    // Packages -> /destinations/:country/packages/:slug/
+    ['/packages/bwindi-gorilla-safari', 'https://allboundvacations.com/destinations/uganda/packages/bwindi-gorilla-safari/'],
+    ['/packages/bwindi-gorilla-safari/', 'https://allboundvacations.com/destinations/uganda/packages/bwindi-gorilla-safari/'],
+    ['/packages/uganda/bwindi-gorilla-safari', 'https://allboundvacations.com/destinations/uganda/packages/bwindi-gorilla-safari/'],
+    ['/packages/uganda/bwindi-gorilla-safari/', 'https://allboundvacations.com/destinations/uganda/packages/bwindi-gorilla-safari/'],
+    ['/destinations/kenya/packages/bwindi-gorilla-safari/', 'https://allboundvacations.com/destinations/uganda/packages/bwindi-gorilla-safari/'],
   ];
 
   for (const [fromPath, expectedLocation] of redirectCases) {
     const res = await worker.fetch(new Request(`https://allboundvacations.com${fromPath}`), env, {});
-    assert.equal(res.status, 308, `Expected HTTP 308 for ${fromPath}`);
+    assert.equal(res.status, 301, `Expected HTTP 301 for ${fromPath}`);
     assert.equal(res.headers.get('Location'), expectedLocation, `Wrong redirect target for ${fromPath}`);
 
     // Verify canonical destination returns 200 (no redirect loop)
@@ -574,8 +707,9 @@ test('Duplicate entity routes 308-redirect to single canonical trailing-slash UR
     assert.equal(canonicalRes.status, 200, `Expected HTTP 200 for canonical ${expectedLocation}`);
   }
 
-  // Verify destination category hubs still return 200 (not caught by nested entity redirects)
+  // Verify destination category hubs still return 200 (not caught by 4-segment entity routes)
   for (const hubPath of [
+    '/destinations/uganda/packages/',
     '/destinations/uganda/hotels/',
     '/destinations/uganda/attractions/',
     '/destinations/uganda/activities/',
@@ -585,39 +719,72 @@ test('Duplicate entity routes 308-redirect to single canonical trailing-slash UR
   }
 });
 
-test('Short /packages/:slug 308-redirects when country exists and renders 200 with canonical when country is absent', async () => {
+test('Missing-country fallbacks render 200 cleanly at flat URL and redirect wrong hierarchical paths', async () => {
   installMockFetch();
   const { env } = createMockEnv();
 
-  // Package with country -> 308 redirect to /packages/:country/:slug/
-  for (const path of ['/packages/bwindi-gorilla-safari', '/packages/bwindi-gorilla-safari/']) {
-    const res = await worker.fetch(new Request(`https://allboundvacations.com${path}`), env, {});
-    assert.equal(res.status, 308, `Expected HTTP 308 for ${path}`);
-    assert.equal(
-      res.headers.get('Location'),
-      'https://allboundvacations.com/packages/uganda/bwindi-gorilla-safari/'
-    );
-  }
-
-  // Canonical /packages/:country/:slug/ still returns 200 without looping
-  const canonicalPkgRes = await worker.fetch(
-    new Request('https://allboundvacations.com/packages/uganda/bwindi-gorilla-safari/'),
-    env,
-    {}
-  );
-  assert.equal(canonicalPkgRes.status, 200);
-
-  // Country-less package -> renders 200 with self canonical
-  const noCountryRes = await worker.fetch(
+  // Country-less package -> renders 200 with self canonical at /packages/:slug/
+  const noCountryPkgRes = await worker.fetch(
     new Request('https://allboundvacations.com/packages/east-africa-overland/'),
     env,
     {}
   );
-  assert.equal(noCountryRes.status, 200);
-  const html = await noCountryRes.text();
+  assert.equal(noCountryPkgRes.status, 200);
+  const pkgHtml = await noCountryPkgRes.text();
   assert.match(
-    html,
+    pkgHtml,
     /<link rel="canonical" href="https:\/\/allboundvacations\.com\/packages\/east-africa-overland\/" \/>/
+  );
+  const pkgLd = extractJsonLd(pkgHtml);
+  const pkgBreadcrumb = pkgLd['@graph'].find((n) => n['@type'] === 'BreadcrumbList');
+  assert.deepEqual(
+    pkgBreadcrumb.itemListElement.map((i) => ({ name: i.name, item: i.item })),
+    [
+      { name: 'Home', item: 'https://allboundvacations.com/' },
+      { name: 'Tour Packages', item: 'https://allboundvacations.com/packages/' },
+      {
+        name: '14-Day East Africa Overland Safari',
+        item: 'https://allboundvacations.com/packages/east-africa-overland/',
+      },
+    ]
+  );
+
+  // Wrong hierarchical URL for country-less package -> 301 to flat fallback
+  const wrongPkgRes = await worker.fetch(
+    new Request('https://allboundvacations.com/destinations/uganda/packages/east-africa-overland/'),
+    env,
+    {}
+  );
+  assert.equal(wrongPkgRes.status, 301);
+  assert.equal(
+    wrongPkgRes.headers.get('Location'),
+    'https://allboundvacations.com/packages/east-africa-overland/'
+  );
+
+  // Country-less activity -> renders 200 with self canonical at /activities/:slug/
+  const noCountryActRes = await worker.fetch(
+    new Request('https://allboundvacations.com/activities/balloon-safari/'),
+    env,
+    {}
+  );
+  assert.equal(noCountryActRes.status, 200);
+  const actHtml = await noCountryActRes.text();
+  assert.match(
+    actHtml,
+    /<link rel="canonical" href="https:\/\/allboundvacations\.com\/activities\/balloon-safari\/" \/>/
+  );
+  const actLd = extractJsonLd(actHtml);
+  const actBreadcrumb = actLd['@graph'].find((n) => n['@type'] === 'BreadcrumbList');
+  assert.deepEqual(
+    actBreadcrumb.itemListElement.map((i) => ({ name: i.name, item: i.item })),
+    [
+      { name: 'Home', item: 'https://allboundvacations.com/' },
+      { name: 'Activities', item: 'https://allboundvacations.com/activities/' },
+      {
+        name: 'Hot Air Balloon Safari',
+        item: 'https://allboundvacations.com/activities/balloon-safari/',
+      },
+    ]
   );
 });
 
@@ -629,7 +796,7 @@ test('Graceful fallback when API is unreachable returns 200 SPA shell with Conte
   const { env } = createMockEnv();
 
   const res = await worker.fetch(
-    new Request('https://allboundvacations.com/packages/uganda/bwindi-gorilla-safari/'),
+    new Request('https://allboundvacations.com/destinations/uganda/packages/bwindi-gorilla-safari/'),
     env,
     {}
   );
@@ -639,7 +806,7 @@ test('Graceful fallback when API is unreachable returns 200 SPA shell with Conte
   assert.equal(res.headers.get('Vary'), 'Accept');
 });
 
-test('Accept: text/markdown on / and /packages/uganda/gorilla-trek/ returns structured Markdown with required headers', async () => {
+test('Accept: text/markdown on / and /destinations/uganda/packages/gorilla-trek/ returns structured Markdown with required headers', async () => {
   const gorillaTrekPkg = {
     ...MOCK_API_RESPONSES['/api/v1/packages/comprehensive/bwindi-gorilla-safari'].body,
     slug: 'gorilla-trek',
@@ -692,12 +859,12 @@ test('Accept: text/markdown on / and /packages/uganda/gorilla-trek/ returns stru
   assert.match(homeMd, /\[Uganda\]\(https:\/\/allboundvacations\.com\/destinations\/uganda\/\)/);
   assert.match(
     homeMd,
-    /\[5-Day Bwindi Gorilla Trekking Safari\]\(https:\/\/allboundvacations\.com\/packages\/uganda\/bwindi-gorilla-safari\/\)/
+    /\[5-Day Bwindi Gorilla Trekking Safari\]\(https:\/\/allboundvacations\.com\/destinations\/uganda\/packages\/bwindi-gorilla-safari\/\)/
   );
 
-  // 2. Package detail as Markdown (/packages/uganda/gorilla-trek/)
+  // 2. Package detail as Markdown (/destinations/uganda/packages/gorilla-trek/)
   const pkgRes = await worker.fetch(
-    new Request('https://allboundvacations.com/packages/uganda/gorilla-trek/', {
+    new Request('https://allboundvacations.com/destinations/uganda/packages/gorilla-trek/', {
       headers: { Accept: 'text/markdown, text/html;q=0.9' },
     }),
     env,
@@ -716,7 +883,7 @@ test('Accept: text/markdown on / and /packages/uganda/gorilla-trek/ returns stru
   const pkgMd = await pkgRes.text();
   assert.equal(pkgRes.headers.get('x-markdown-tokens'), String(Math.ceil(pkgMd.length / 4)));
   assert.match(pkgMd, /^# 5-Day Uganda Gorilla Trek$/m);
-  assert.match(pkgMd, /Canonical URL: https:\/\/allboundvacations\.com\/packages\/uganda\/gorilla-trek\//);
+  assert.match(pkgMd, /Canonical URL: https:\/\/allboundvacations\.com\/destinations\/uganda\/packages\/gorilla-trek\//);
   assert.match(pkgMd, /- \*\*Duration:\*\* 5 Days/);
   assert.match(pkgMd, /- \*\*Starting Price:\*\* \$2,450 per person/);
   assert.match(pkgMd, /^## Day 1: Arrival in Entebbe$/m);
@@ -729,7 +896,11 @@ test('Accept: text/markdown on / and /packages/uganda/gorilla-trek/ returns stru
   assert.match(pkgMd, /costs \$800 per person/);
   assert.match(
     pkgMd,
-    /\[Clouds Mountain Gorilla Lodge\]\(https:\/\/allboundvacations\.com\/hotels\/clouds-mountain-gorilla-lodge\/\)/
+    /\[Clouds Mountain Gorilla Lodge\]\(https:\/\/allboundvacations\.com\/destinations\/uganda\/hotels\/clouds-mountain-gorilla-lodge\/\)/
+  );
+  assert.match(
+    pkgMd,
+    /\[Bwindi Impenetrable Forest\]\(https:\/\/allboundvacations\.com\/destinations\/uganda\/attractions\/bwindi-impenetrable-forest\/\)/
   );
 });
 
@@ -741,7 +912,7 @@ test('Cache separates Markdown and HTML variants on the same route with Vary: Ac
   const waitUntilPromises = [];
   const ctx = { waitUntil: (p) => waitUntilPromises.push(p) };
 
-  const routeUrl = 'https://allboundvacations.com/packages/uganda/bwindi-gorilla-safari/';
+  const routeUrl = 'https://allboundvacations.com/destinations/uganda/packages/bwindi-gorilla-safari/';
 
   // First request: Markdown (populates md cache entry)
   const mdRes1 = await worker.fetch(
@@ -872,12 +1043,12 @@ test('Accept: text/markdown converts blog HTML safely and returns 404 Markdown o
   assert.doesNotMatch(blogMd, /javascript:evil/i);
   assert.match(
     blogMd,
-    /\[5-Day Bwindi Gorilla Trekking Safari\]\(https:\/\/allboundvacations\.com\/packages\/uganda\/bwindi-gorilla-safari\/\)/
+    /\[5-Day Bwindi Gorilla Trekking Safari\]\(https:\/\/allboundvacations\.com\/destinations\/uganda\/packages\/bwindi-gorilla-safari\/\)/
   );
 
   // Missing detail entity returns HTTP 404 in text/markdown
   const notFoundRes = await worker.fetch(
-    new Request('https://allboundvacations.com/packages/uganda/non-existent-tour/', {
+    new Request('https://allboundvacations.com/destinations/uganda/packages/non-existent-tour/', {
       headers: { Accept: 'text/markdown' },
     }),
     env,
@@ -919,7 +1090,7 @@ test('GET and HEAD /llms.txt return llmstxt.org structured directory (live API +
   assert.match(body, /\[Uganda\]\(https:\/\/allboundvacations\.com\/destinations\/uganda\/\)/);
   assert.match(
     body,
-    /\[5-Day Bwindi Gorilla Trekking Safari\]\(https:\/\/allboundvacations\.com\/packages\/uganda\/bwindi-gorilla-safari\/\)/
+    /\[5-Day Bwindi Gorilla Trekking Safari\]\(https:\/\/allboundvacations\.com\/destinations\/uganda\/packages\/bwindi-gorilla-safari\/\)/
   );
   assert.match(
     body,

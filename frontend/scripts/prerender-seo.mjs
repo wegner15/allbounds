@@ -713,9 +713,10 @@ async function main() {
   // Packages
   for (const pkg of packages) {
     if (!pkg?.slug) continue;
-    const path = `/packages/${pkg.slug}`;
     const countrySlug = pkg.country?.slug;
-    const canonicalPath = countrySlug ? `/packages/${countrySlug}/${pkg.slug}` : path;
+    const canonicalPath = countrySlug
+      ? `/destinations/${countrySlug}/packages/${pkg.slug}`
+      : `/packages/${pkg.slug}`;
     const title = `${pkg.name} | ${SITE_NAME}`;
     const description = cleanText(pkg.summary || pkg.description) || `Explore ${pkg.name} with ${SITE_NAME}.`;
     const image = getImageUrl(pkg.image_id || pkg.cover_image);
@@ -730,12 +731,21 @@ async function main() {
         url: canonicalUrl,
         provider: { '@type': 'TravelAgency', name: SITE_NAME, url: buildAbsoluteUrl('/') },
       },
-      makeBreadcrumbs([
-        { name: 'Home', url: '/' },
-        { name: 'Packages', url: '/packages' },
-        ...(pkg.country ? [{ name: pkg.country.name, url: `/destinations/${pkg.country.slug}` }] : []),
-        { name: pkg.name, url: canonicalPath },
-      ]),
+      makeBreadcrumbs(
+        countrySlug
+          ? [
+              { name: 'Home', url: '/' },
+              { name: 'Destinations', url: '/destinations' },
+              { name: pkg.country.name, url: `/destinations/${countrySlug}` },
+              { name: 'Tour Packages', url: `/destinations/${countrySlug}/packages` },
+              { name: pkg.name, url: canonicalPath },
+            ]
+          : [
+              { name: 'Home', url: '/' },
+              { name: 'Tour Packages', url: '/packages' },
+              { name: pkg.name, url: canonicalPath },
+            ]
+      ),
     ];
     const html = renderHtml(template, { title, heading: pkg.name, description, canonicalUrl, image, type: 'article', jsonLd });
     await writePage(canonicalPath, html);
@@ -840,7 +850,7 @@ async function main() {
     }
   }
 
-  // Regions (/regions/:slug only; /destinations/regions/:slug 308-redirects)
+  // Regions (/regions/:slug only; /destinations/regions/:slug 301-redirects)
   for (const region of regions) {
     if (!region?.slug) continue;
     const path = `/regions/${region.slug}`;
@@ -918,15 +928,18 @@ async function main() {
     count++;
   }
 
-  // Hotels (/hotels/:slug only; nested country routes 308-redirect)
+  // Hotels (/destinations/:country/hotels/:slug; fallback /hotels/:slug; legacy routes 301-redirect)
   for (const hotel of hotels) {
     if (!hotel?.slug) continue;
-    const path = `/hotels/${hotel.slug}`;
+    const countrySlug = hotel.country?.slug;
+    const canonicalPath = countrySlug
+      ? `/destinations/${countrySlug}/hotels/${hotel.slug}`
+      : `/hotels/${hotel.slug}`;
     const title = `${hotel.name.trim()} | ${SITE_NAME}`;
     const description = cleanText(hotel.summary || hotel.description) || `Book your luxury stay at ${hotel.name.trim()} with ${SITE_NAME}.`;
     const image = getImageUrl(hotel.cover_image || hotel.image_id || hotel.media_assets?.[0]?.file_path);
 
-    const rootCanonical = buildAbsoluteUrl(path);
+    const rootCanonical = buildAbsoluteUrl(canonicalPath);
     const rootJsonLd = [
       {
         '@context': 'https://schema.org',
@@ -941,25 +954,40 @@ async function main() {
           addressCountry: hotel.country.name || hotel.country,
         } : undefined,
       },
-      makeBreadcrumbs([
-        { name: 'Home', url: '/' },
-        { name: 'Hotels', url: '/hotels' },
-        { name: hotel.name.trim(), url: path },
-      ]),
+      makeBreadcrumbs(
+        countrySlug
+          ? [
+              { name: 'Home', url: '/' },
+              { name: 'Destinations', url: '/destinations' },
+              { name: hotel.country.name, url: `/destinations/${countrySlug}` },
+              { name: 'Hotels', url: `/destinations/${countrySlug}/hotels` },
+              { name: hotel.name.trim(), url: canonicalPath },
+            ]
+          : [
+              { name: 'Home', url: '/' },
+              { name: 'Hotels', url: '/hotels' },
+              { name: hotel.name.trim(), url: canonicalPath },
+            ]
+      ),
     ];
-    await writePage(path, renderHtml(template, { title, heading: hotel.name.trim(), description, canonicalUrl: rootCanonical, image, type: 'article', jsonLd: rootJsonLd }));
+    await writePage(canonicalPath, renderHtml(template, { title, heading: hotel.name.trim(), description, canonicalUrl: rootCanonical, image, type: 'article', jsonLd: rootJsonLd }));
     count++;
   }
 
-  // Activities (/activities/:slug only; nested country routes 308-redirect)
+  // Activities (/destinations/:country/activities/:slug; fallback /activities/:slug; legacy routes 301-redirect)
   for (const act of activities) {
     if (!act?.slug) continue;
-    const path = `/activities/${act.slug}`;
+    const primaryCountry =
+      (Array.isArray(act.countries) ? act.countries.find((c) => c?.slug) : null) ||
+      (act.country?.slug ? act.country : null);
+    const canonicalPath = primaryCountry?.slug
+      ? `/destinations/${primaryCountry.slug}/activities/${act.slug}`
+      : `/activities/${act.slug}`;
     const title = `${act.name.trim()} | ${SITE_NAME}`;
     const description = cleanText(act.summary || act.description) || `Experience ${act.name.trim()} with ${SITE_NAME}.`;
     const image = getImageUrl(act.cover_image_id || act.image_id || act.cover_image?.file_path || act.media_assets?.[0]?.file_path);
 
-    const rootCanonical = buildAbsoluteUrl(path);
+    const rootCanonical = buildAbsoluteUrl(canonicalPath);
     const rootJsonLd = [
       {
         '@context': 'https://schema.org',
@@ -970,25 +998,38 @@ async function main() {
         url: rootCanonical,
         provider: { '@type': 'TravelAgency', name: SITE_NAME, url: buildAbsoluteUrl('/') },
       },
-      makeBreadcrumbs([
-        { name: 'Home', url: '/' },
-        { name: 'Activities', url: '/activities' },
-        { name: act.name.trim(), url: path },
-      ]),
+      makeBreadcrumbs(
+        primaryCountry?.slug
+          ? [
+              { name: 'Home', url: '/' },
+              { name: 'Destinations', url: '/destinations' },
+              { name: primaryCountry.name, url: `/destinations/${primaryCountry.slug}` },
+              { name: 'Activities', url: `/destinations/${primaryCountry.slug}/activities` },
+              { name: act.name.trim(), url: canonicalPath },
+            ]
+          : [
+              { name: 'Home', url: '/' },
+              { name: 'Activities', url: '/activities' },
+              { name: act.name.trim(), url: canonicalPath },
+            ]
+      ),
     ];
-    await writePage(path, renderHtml(template, { title, heading: act.name.trim(), description, canonicalUrl: rootCanonical, image, type: 'article', jsonLd: rootJsonLd }));
+    await writePage(canonicalPath, renderHtml(template, { title, heading: act.name.trim(), description, canonicalUrl: rootCanonical, image, type: 'article', jsonLd: rootJsonLd }));
     count++;
   }
 
-  // Attractions (/attractions/:slug only; nested country routes 308-redirect)
+  // Attractions (/destinations/:country/attractions/:slug; fallback /attractions/:slug; legacy routes 301-redirect)
   for (const att of attractions) {
     if (!att?.slug) continue;
-    const path = `/attractions/${att.slug}`;
+    const countrySlug = att.country?.slug;
+    const canonicalPath = countrySlug
+      ? `/destinations/${countrySlug}/attractions/${att.slug}`
+      : `/attractions/${att.slug}`;
     const title = `${att.name.trim()} | ${SITE_NAME}`;
     const description = cleanText(att.summary || att.description) || `Visit ${att.name.trim()} with ${SITE_NAME}.`;
     const image = getImageUrl(att.image_id || att.cover_image || att.media_assets?.[0]?.file_path);
 
-    const rootCanonical = buildAbsoluteUrl(path);
+    const rootCanonical = buildAbsoluteUrl(canonicalPath);
     const rootJsonLd = [
       {
         '@context': 'https://schema.org',
@@ -1000,13 +1041,23 @@ async function main() {
         provider: { '@type': 'TravelAgency', name: SITE_NAME, url: buildAbsoluteUrl('/') },
         containedInPlace: att.country ? { '@type': 'Country', name: att.country.name || att.country } : undefined,
       },
-      makeBreadcrumbs([
-        { name: 'Home', url: '/' },
-        { name: 'Attractions', url: '/attractions' },
-        { name: att.name.trim(), url: path },
-      ]),
+      makeBreadcrumbs(
+        countrySlug
+          ? [
+              { name: 'Home', url: '/' },
+              { name: 'Destinations', url: '/destinations' },
+              { name: att.country.name, url: `/destinations/${countrySlug}` },
+              { name: 'Attractions', url: `/destinations/${countrySlug}/attractions` },
+              { name: att.name.trim(), url: canonicalPath },
+            ]
+          : [
+              { name: 'Home', url: '/' },
+              { name: 'Attractions', url: '/attractions' },
+              { name: att.name.trim(), url: canonicalPath },
+            ]
+      ),
     ];
-    await writePage(path, renderHtml(template, { title, heading: att.name.trim(), description, canonicalUrl: rootCanonical, image, type: 'article', jsonLd: rootJsonLd }));
+    await writePage(canonicalPath, renderHtml(template, { title, heading: att.name.trim(), description, canonicalUrl: rootCanonical, image, type: 'article', jsonLd: rootJsonLd }));
     count++;
   }
 

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import OptimizedImage from '../ui/OptimizedImage';
 import { RichTextDisplay } from '../ui/RichTextDisplay';
 import { getResponsiveImageSizes } from '../../utils/imageUtils';
+import { getAttractionUrl, getHotelUrl } from '../../lib/urls';
 import type {
   ItineraryItemDetail,
   HotelSummary,
@@ -24,12 +25,14 @@ interface ItineraryDayCardProps {
   itineraryItem: ItineraryItemDetail;
   isExpanded: boolean;
   onToggle: () => void;
+  countrySlug?: string;
 }
 
 const ItineraryDayCard: React.FC<ItineraryDayCardProps> = ({
   itineraryItem,
   isExpanded,
   onToggle,
+  countrySlug,
 }) => {
   const {
     day_number,
@@ -168,7 +171,7 @@ const ItineraryDayCard: React.FC<ItineraryDayCardProps> = ({
                 <h4 className="text-base sm:text-lg font-semibold text-charcoal mb-3 sm:mb-4 font-playfair">Accommodation</h4>
                 <div className="space-y-2 sm:space-y-3">
                   {hotels.map((hotel) => (
-                    <HotelItem key={hotel.id} hotel={hotel} />
+                    <HotelItem key={hotel.id} hotel={hotel} countrySlug={countrySlug} />
                   ))}
                 </div>
                 {accommodation_notes && (
@@ -183,7 +186,7 @@ const ItineraryDayCard: React.FC<ItineraryDayCardProps> = ({
                 <h4 className="text-base sm:text-lg font-semibold text-charcoal mb-3 sm:mb-4 font-playfair">Attractions</h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                   {attractions.map((attraction) => (
-                    <AttractionItem key={attraction.id} attraction={attraction} />
+                    <AttractionItem key={attraction.id} attraction={attraction} countrySlug={countrySlug} />
                   ))}
                 </div>
               </div>
@@ -260,10 +263,10 @@ const ActivityItem: React.FC<{ activity: ItineraryActivityDetail }> = ({ activit
 };
 
 // Hotel Item Component
-const HotelItem: React.FC<{ hotel: HotelSummary }> = ({ hotel }) => {
+const HotelItem: React.FC<{ hotel: HotelSummary; countrySlug?: string }> = ({ hotel, countrySlug }) => {
   return (
     <Link
-      to={`/hotels/${hotel.slug}/`}
+      to={getHotelUrl(hotel, countrySlug)}
       className="group flex gap-3 sm:gap-4 p-3 sm:p-4 bg-gradient-to-br from-gray-50 to-gray-100/50 rounded-xl hover:shadow-md active:shadow-sm transition-all duration-200 touch-manipulation min-h-[60px] border border-gray-200 hover:border-primary/30"
     >
       {(hotel.image_id || hotel.image_url) && (
@@ -312,10 +315,10 @@ const HotelItem: React.FC<{ hotel: HotelSummary }> = ({ hotel }) => {
 };
 
 // Attraction Item Component
-const AttractionItem: React.FC<{ attraction: AttractionSummary }> = ({ attraction }) => {
+const AttractionItem: React.FC<{ attraction: AttractionSummary; countrySlug?: string }> = ({ attraction, countrySlug }) => {
   return (
     <Link
-      to={`/attractions/${attraction.slug}/`}
+      to={getAttractionUrl(attraction, countrySlug)}
       className="group flex gap-3 sm:gap-4 p-3 sm:p-4 bg-gradient-to-br from-gray-50 to-gray-100/50 rounded-xl hover:shadow-md active:shadow-sm transition-all duration-200 touch-manipulation min-h-[60px] border border-gray-200 hover:border-primary/30"
     >
       {(attraction.image_id || attraction.image_url) && (

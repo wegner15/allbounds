@@ -18,6 +18,13 @@ import {
   ORGANIZATION_AREA_SERVED,
   normalizeCanonicalUrl,
 } from './seo-config';
+import {
+  getAttractionUrl,
+  getDestinationCategoryUrl,
+  getDestinationUrl,
+  getHotelUrl,
+  getPackageUrl,
+} from './urls';
 
 export { normalizeCanonicalUrl };
 
@@ -565,8 +572,7 @@ export function buildWebSiteGraph(input?: OrganizationGraphInput): JsonLdGraph {
 
 export function buildPackageGraph(input: PackageGraphInput): JsonLdGraph {
   const url = normalizeCanonicalUrl(
-    input.canonicalPath ||
-      (input.country?.slug ? `/packages/${input.country.slug}/${input.slug}/` : `/packages/${input.slug}/`)
+    input.canonicalPath || getPackageUrl(input.slug, input.country)
   );
 
   const itineraryItems = (input.itinerary || []).map((item, idx) =>
@@ -622,14 +628,19 @@ export function buildPackageGraph(input: PackageGraphInput): JsonLdGraph {
 
   const breadcrumbs =
     input.breadcrumbs ||
-    [
-      { name: 'Home', url: '/' },
-      { name: 'Packages', url: '/packages/' },
-      ...(input.country?.slug
-        ? [{ name: input.country.name, url: `/destinations/${input.country.slug}/` }]
-        : []),
-      { name: input.name, url },
-    ];
+    (input.country?.slug
+      ? [
+          { name: 'Home', url: '/' },
+          { name: 'Destinations', url: '/destinations/' },
+          { name: input.country.name, url: getDestinationUrl(input.country.slug) },
+          { name: 'Tour Packages', url: getDestinationCategoryUrl(input.country.slug, 'packages') },
+          { name: input.name, url },
+        ]
+      : [
+          { name: 'Home', url: '/' },
+          { name: 'Tour Packages', url: '/packages/' },
+          { name: input.name, url },
+        ]);
 
   const graph: JsonLdNode[] = [
     buildOrganizationNode(),
@@ -735,7 +746,9 @@ export function buildGroupTripGraph(input: GroupTripGraphInput): JsonLdGraph {
 }
 
 export function buildHotelGraph(input: HotelGraphInput): JsonLdGraph {
-  const url = normalizeCanonicalUrl(input.canonicalPath || `/hotels/${input.slug}/`);
+  const url = normalizeCanonicalUrl(
+    input.canonicalPath || getHotelUrl(input.slug, input.country)
+  );
   const iso2 = resolveIso2CountryCode(input.country);
   const currency = input.currency || 'USD';
 
@@ -831,14 +844,19 @@ export function buildHotelGraph(input: HotelGraphInput): JsonLdGraph {
 
   const breadcrumbs =
     input.breadcrumbs ||
-    [
-      { name: 'Home', url: '/' },
-      { name: 'Hotels', url: '/hotels/' },
-      ...(input.country?.slug
-        ? [{ name: input.country.name, url: `/destinations/${input.country.slug}/` }]
-        : []),
-      { name: input.name, url },
-    ];
+    (input.country?.slug
+      ? [
+          { name: 'Home', url: '/' },
+          { name: 'Destinations', url: '/destinations/' },
+          { name: input.country.name, url: getDestinationUrl(input.country.slug) },
+          { name: 'Hotels', url: getDestinationCategoryUrl(input.country.slug, 'hotels') },
+          { name: input.name, url },
+        ]
+      : [
+          { name: 'Home', url: '/' },
+          { name: 'Hotels', url: '/hotels/' },
+          { name: input.name, url },
+        ]);
 
   return {
     '@context': 'https://schema.org',
@@ -847,7 +865,9 @@ export function buildHotelGraph(input: HotelGraphInput): JsonLdGraph {
 }
 
 export function buildAttractionGraph(input: AttractionGraphInput): JsonLdGraph {
-  const url = normalizeCanonicalUrl(input.canonicalPath || `/attractions/${input.slug}/`);
+  const url = normalizeCanonicalUrl(
+    input.canonicalPath || getAttractionUrl(input.slug, input.country)
+  );
   const iso2 = resolveIso2CountryCode(input.country);
 
   const addressNode =
@@ -914,14 +934,19 @@ export function buildAttractionGraph(input: AttractionGraphInput): JsonLdGraph {
 
   const breadcrumbs =
     input.breadcrumbs ||
-    [
-      { name: 'Home', url: '/' },
-      { name: 'Attractions', url: '/attractions/' },
-      ...(input.country?.slug
-        ? [{ name: input.country.name, url: `/destinations/${input.country.slug}/` }]
-        : []),
-      { name: input.name, url },
-    ];
+    (input.country?.slug
+      ? [
+          { name: 'Home', url: '/' },
+          { name: 'Destinations', url: '/destinations/' },
+          { name: input.country.name, url: getDestinationUrl(input.country.slug) },
+          { name: 'Attractions', url: getDestinationCategoryUrl(input.country.slug, 'attractions') },
+          { name: input.name, url },
+        ]
+      : [
+          { name: 'Home', url: '/' },
+          { name: 'Attractions', url: '/attractions/' },
+          { name: input.name, url },
+        ]);
 
   return {
     '@context': 'https://schema.org',
@@ -939,7 +964,7 @@ export function buildCountryGraph(input: CountryGraphInput): JsonLdGraph {
         '@type': 'TouristAttraction',
         name: a.name,
         description: stripHtml(a.description),
-        url: a.slug ? normalizeCanonicalUrl(`/attractions/${a.slug}/`) : undefined,
+        url: a.slug ? normalizeCanonicalUrl(getAttractionUrl(a.slug, input.slug)) : undefined,
       })
     );
 
@@ -1015,9 +1040,7 @@ export function buildBlogPostingGraph(input: BlogPostingGraphInput): JsonLdGraph
     cleanObject({
       '@type': 'TouristTrip',
       name: pkg.name,
-      url: normalizeCanonicalUrl(
-        pkg.country?.slug ? `/packages/${pkg.country.slug}/${pkg.slug}/` : `/packages/${pkg.slug}/`
-      ),
+      url: normalizeCanonicalUrl(getPackageUrl(pkg)),
     })
   );
 

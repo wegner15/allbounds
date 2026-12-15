@@ -4,6 +4,7 @@ import { ArrowRight, Calendar, DollarSign, MapPin } from 'lucide-react';
 import OptimizedImage from '../ui/OptimizedImage';
 import { getResponsiveImageSizes } from '../../utils/imageUtils';
 import type { Package } from '../../lib/types/api';
+import { getPackageUrl } from '../../lib/urls';
 
 interface RecommendedToursProps {
   tours: Package[];
@@ -38,7 +39,7 @@ const RecommendedTours: React.FC<RecommendedToursProps> = ({
           {tours.map((tour) => (
             <Link
               key={tour.id}
-              to={`/packages/${tour.country?.slug || 'unknown'}/${tour.slug}/`}
+              to={getPackageUrl(tour)}
               className="group bg-white rounded-xl shadow-md overflow-hidden transition-all duration-300 hover:shadow-2xl hover:-translate-y-2 border border-gray-100 hover:border-primary/30 animate-fade-in"
             >
               {/* Tour Image */}

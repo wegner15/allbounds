@@ -194,7 +194,7 @@ def create_hotel(
     Create new hotel.
     """
     hotel = hotel_service.create_hotel(db, hotel_in)
-    notify_entity_change(background_tasks, "hotel", hotel)
+    notify_entity_change(background_tasks, "hotel", hotel, db=db)
     return hotel
 
 @router.put("/{hotel_id}", response_model=HotelResponse)
@@ -214,7 +214,7 @@ def update_hotel(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Hotel not found")
     was_public = is_entity_public(hotel)
     hotel = hotel_service.update_hotel(db, hotel_id=hotel_id, hotel_update=hotel_in)
-    notify_entity_change(background_tasks, "hotel", hotel, force=was_public)
+    notify_entity_change(background_tasks, "hotel", hotel, db=db, force=was_public)
     return hotel
 
 @router.delete("/{hotel_id}", response_model=HotelResponse)

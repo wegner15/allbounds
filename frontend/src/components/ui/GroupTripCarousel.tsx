@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { getGroupTripUrl } from '../../lib/urls';
 import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/outline';
 import { format } from 'date-fns';
 import { getImageUrlWithFallback, IMAGE_VARIANTS } from '../../utils/imageUtils';
@@ -209,7 +210,7 @@ const GroupTripCarousel: React.FC<GroupTripCarouselProps> = ({
 
               {/* CTA Button */}
               <Link
-                to={`/group-trips/${currentTrip.slug}`}
+                to={getGroupTripUrl(currentTrip)}
                 className="inline-flex items-center px-6 py-3 bg-teal hover:bg-teal-dark text-white font-medium rounded-lg transition-colors duration-200"
               >
                 View Trip Details & Book

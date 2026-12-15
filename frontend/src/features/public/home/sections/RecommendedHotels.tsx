@@ -4,6 +4,7 @@ import { Star, Heart } from 'lucide-react';
 import { useRecommendedHotels, useCountriesWithHotels } from '../../hooks/useRecommendedHotels';
 import { getImageUrlWithFallback, IMAGE_VARIANTS } from '../../../../utils/imageUtils';
 import DOMPurify from 'dompurify';
+import { getHotelUrl } from '../../../../lib/urls';
 
 const RecommendedHotels: React.FC = () => {
   const { data: countries, isLoading: countriesLoading } = useCountriesWithHotels(true);
@@ -102,7 +103,7 @@ const RecommendedHotels: React.FC = () => {
               hotels?.slice(0, 8).map((hotel) => (
                 <Link
                   key={hotel.id}
-                  to={`/hotels/${hotel.slug}/`}
+                  to={getHotelUrl(hotel, countries?.find((c) => c.name === activeTab)?.slug)}
                   className="bg-white rounded-xl overflow-hidden shadow-md hover:shadow-2xl transition-all duration-300 group flex-shrink-0 w-80 border border-gray-100"
                 >
                   <div className="relative">

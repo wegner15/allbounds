@@ -542,6 +542,8 @@ export interface HotelSummary {
   image_url?: string;
   latitude?: number;
   longitude?: number;
+  country?: { id?: number; name?: string; slug?: string | null } | null;
+  country_slug?: string | null;
   amenities: AmenitySummary[];
 }
 
@@ -556,6 +558,8 @@ export interface AttractionSummary {
   image_url?: string;
   latitude?: number;
   longitude?: number;
+  country?: { id?: number; name?: string; slug?: string | null } | null;
+  country_slug?: string | null;
 }
 
 export interface ItineraryActivityDetail {

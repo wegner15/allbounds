@@ -5,12 +5,14 @@ import { MapPin, Landmark, ArrowRight } from 'lucide-react';
 import OptimizedImage from '../../../components/ui/OptimizedImage';
 import { getResponsiveImageSizes } from '../../../utils/imageUtils';
 import type { Attraction } from '../../../lib/types/api';
+import { getAttractionUrl } from '../../../lib/urls';
 
 interface AttractionCardProps {
   attraction: Attraction & { cover_image?: string | null };
+  countrySlug?: string;
 }
 
-const AttractionCard: React.FC<AttractionCardProps> = React.memo(({ attraction }) => {
+const AttractionCard: React.FC<AttractionCardProps> = React.memo(({ attraction, countrySlug }) => {
   // Sanitize description
   const sanitizedDescription = attraction.summary || attraction.description
     ? DOMPurify.sanitize(attraction.summary || attraction.description || '')
@@ -21,7 +23,7 @@ const AttractionCard: React.FC<AttractionCardProps> = React.memo(({ attraction }
   return (
     <article className="group bg-white rounded-2xl border border-gray-200/80 shadow-sm overflow-hidden transition-all duration-300 hover:border-primary/40 hover:shadow-xl hover:-translate-y-1 flex flex-col h-full">
       <Link
-        to={`/attractions/${attraction.slug}/`}
+        to={getAttractionUrl(attraction, countrySlug)}
         className="flex flex-col h-full"
         aria-label={`View details for ${attraction.name} attraction`}
       >

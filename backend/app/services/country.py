@@ -200,6 +200,7 @@ class CountryService:
             selectinload(Country.hotels).selectinload(Hotel.amenities),
             selectinload(Country.hotels).selectinload(Hotel.price_charts).selectinload(HotelPriceChart.night_rates),
             selectinload(Country.activities).selectinload(Activity.cover_image),
+            selectinload(Country.activities).selectinload(Activity.countries),
             selectinload(Country.media_assets),
             selectinload(Country.visit_info)
         ).filter(Country.slug == slug, Country.is_active == True).first()
@@ -212,6 +213,12 @@ class CountryService:
         def _order_key(item):
             created_ts = item.created_at.timestamp() if getattr(item, "created_at", None) else 0
             return (getattr(item, "order_index", 0) or 0, -created_ts, -getattr(item, "id", 0))
+
+        country_summary = {
+            "id": country.id,
+            "name": country.name,
+            "slug": country.slug,
+        }
 
         # Convert to dict with related data
         country_dict = {
@@ -241,6 +248,8 @@ class CountryService:
                     "id": pkg.id,
                     "name": pkg.name,
                     "slug": pkg.slug,
+                    "country_slug": country.slug,
+                    "country": country_summary,
                     "description": pkg.description,
                     "price": float(pkg.price) if pkg.price else None,
                     "duration_days": pkg.duration_days,
@@ -306,6 +315,8 @@ class CountryService:
                     "id": attr.id,
                     "name": attr.name,
                     "slug": attr.slug,
+                    "country_slug": country.slug,
+                    "country": country_summary,
                     "summary": attr.summary,
                     "description": attr.description,
                     "city": attr.city,
@@ -344,6 +355,9 @@ class CountryService:
                     "image_id": hotel.image_id,
                     "cover_image": _get_hotel_cover_image(hotel),
                     "slug": hotel.slug,
+                    "country_id": hotel.country_id,
+                    "country_slug": country.slug,
+                    "country": country_summary,
                     "is_active": hotel.is_active,
                     "order_index": getattr(hotel, "order_index", 0),
                     "price_charts": [
@@ -380,6 +394,16 @@ class CountryService:
                     "id": activity.id,
                     "name": activity.name,
                     "slug": activity.slug,
+                    "country_slug": (
+                        next((c.slug for c in activity.countries if getattr(c, "slug", None)), None)
+                        if getattr(activity, "countries", None)
+                        else None
+                    ) or country.slug,
+                    "countries": [
+                        {"id": c.id, "name": c.name, "slug": c.slug}
+                        for c in getattr(activity, "countries", [])
+                        if getattr(c, "slug", None)
+                    ] or [country_summary],
                     "summary": activity.summary,
                     "description": activity.description,
                     "image_id": _resolve_media_asset_url(activity.cover_image) if hasattr(activity, 'cover_image') and activity.cover_image else None,
@@ -434,6 +458,7 @@ class CountryService:
             selectinload(Country.accommodations),
             selectinload(Country.hotels).selectinload(Hotel.amenities),
             selectinload(Country.activities).selectinload(Activity.cover_image),
+            selectinload(Country.activities).selectinload(Activity.countries),
             selectinload(Country.visit_info)
         ).filter(Country.is_active == True)
         
@@ -448,6 +473,11 @@ class CountryService:
 
         result = []
         for country in countries:
+            country_summary = {
+                "id": country.id,
+                "name": country.name,
+                "slug": country.slug,
+            }
             country_dict = {
                 "id": country.id,
                 "name": country.name,
@@ -477,6 +507,8 @@ class CountryService:
                         "id": pkg.id,
                         "name": pkg.name,
                         "slug": pkg.slug,
+                        "country_slug": country.slug,
+                        "country": country_summary,
                         "description": pkg.description,
                         "summary": pkg.summary,
                         "price": float(pkg.price) if pkg.price else None,
@@ -520,6 +552,8 @@ class CountryService:
                         "id": attr.id,
                         "name": attr.name,
                         "slug": attr.slug,
+                        "country_slug": country.slug,
+                        "country": country_summary,
                         "description": attr.description,
                         "city": attr.city,
                         "image_id": attr.image_id,
@@ -549,6 +583,16 @@ class CountryService:
                         "id": activity.id,
                         "name": activity.name,
                         "slug": activity.slug,
+                        "country_slug": (
+                            next((c.slug for c in activity.countries if getattr(c, "slug", None)), None)
+                            if getattr(activity, "countries", None)
+                            else None
+                        ) or country.slug,
+                        "countries": [
+                            {"id": c.id, "name": c.name, "slug": c.slug}
+                            for c in getattr(activity, "countries", [])
+                            if getattr(c, "slug", None)
+                        ] or [country_summary],
                         "summary": activity.summary,
                         "description": activity.description,
                         "image_id": _resolve_media_asset_url(activity.cover_image) if hasattr(activity, 'cover_image') and activity.cover_image else None,
@@ -576,6 +620,9 @@ class CountryService:
                         "image_id": hotel.image_id,
                         "cover_image": _get_hotel_cover_image(hotel),
                         "slug": hotel.slug,
+                        "country_id": hotel.country_id,
+                        "country_slug": country.slug,
+                        "country": country_summary,
                         "is_active": hotel.is_active,
                         "order_index": getattr(hotel, "order_index", 0),
                     }

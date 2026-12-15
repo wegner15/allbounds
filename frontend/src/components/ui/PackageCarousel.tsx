@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { getPackageUrl } from '../../lib/urls';
 import DOMPurify from 'dompurify';
 import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/outline';
 import { getImageUrlWithFallback, IMAGE_VARIANTS } from '../../utils/imageUtils';
@@ -157,7 +158,7 @@ const PackageCarousel: React.FC<PackageCarouselProps> = ({
 
               {/* CTA Button */}
               <Link
-                to={`/packages/${currentPackage.country?.slug || 'unknown'}/${currentPackage.slug}`}
+                to={getPackageUrl(currentPackage)}
                 className="inline-flex items-center px-6 py-3 bg-teal hover:bg-teal-dark text-white font-medium rounded-lg transition-colors duration-200"
               >
                 View Package Details

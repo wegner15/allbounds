@@ -4,6 +4,12 @@ import DOMPurify from 'dompurify';
 import CloudflareImage from '../../components/ui/CloudflareImage';
 import SeoHead from '../../components/seo/SeoHead';
 import { buildCollectionPageGraph } from '../../lib/schema-builders';
+import {
+  getDestinationUrl,
+  getGroupTripUrl,
+  getHolidayTypeUrl,
+  getPackageUrl,
+} from '../../lib/urls';
 
 // API Hooks
 import { useHolidayTypeBySlug } from '../../lib/hooks/useHolidayTypes';
@@ -160,7 +166,7 @@ const HolidayTypeDetailPage: React.FC = () => {
     );
   }
 
-  const canonicalHolidayPath = `/holiday-types/${holidayType.slug}/`;
+  const canonicalHolidayPath = getHolidayTypeUrl(holidayType);
   const holidayDescription = holidayType.description
     ? stripHtml(holidayType.description).replace(/\s+/g, ' ').trim()
     : `Explore ${holidayType.name} holidays with Allbound Vacations.`;
@@ -177,12 +183,12 @@ const HolidayTypeDetailPage: React.FC = () => {
   const holidayCollectionItems = [
     ...(packages || []).map((pkg) => ({
       name: pkg.name,
-      url: pkg.country?.slug ? `/packages/${pkg.country.slug}/${pkg.slug}/` : `/packages/${pkg.slug}/`,
+      url: getPackageUrl(pkg),
       description: pkg.summary || pkg.description,
     })),
     ...(featuredDestinations || []).map((dest) => ({
       name: dest.name,
-      url: `/destinations/${dest.slug}/`,
+      url: getDestinationUrl(dest),
       description: dest.description,
     })),
   ];
@@ -461,7 +467,7 @@ const HolidayTypeDetailPage: React.FC = () => {
                 {packages.map((pkg) => (
                   <Link
                     key={pkg.id}
-                    to={pkg.country?.slug ? `/packages/${pkg.country.slug}/${pkg.slug}/` : `/packages/${pkg.slug}/`}
+                    to={getPackageUrl(pkg)}
                     className="group block bg-white rounded-2xl shadow-lg hover:shadow-2xl transition-all duration-500 overflow-hidden"
                   >
                     <div className="relative h-64">
@@ -567,7 +573,7 @@ const HolidayTypeDetailPage: React.FC = () => {
                 {groupTrips.map((trip) => (
                   <Link
                     key={trip.id}
-                    to={`/group-trips/${trip.slug}/`}
+                    to={getGroupTripUrl(trip)}
                     className="group block bg-white rounded-2xl shadow-lg hover:shadow-2xl transition-all duration-500 overflow-hidden"
                   >
                     <div className="relative h-64">

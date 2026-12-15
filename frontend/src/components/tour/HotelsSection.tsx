@@ -7,11 +7,13 @@ import { Building2, ArrowRight } from 'lucide-react';
 interface HotelsSectionProps {
   hotels: HotelSummary[];
   showViewAll?: boolean;
+  countrySlug?: string;
 }
 
 const HotelsSection: React.FC<HotelsSectionProps> = ({ 
   hotels, 
-  showViewAll = false 
+  showViewAll = false,
+  countrySlug,
 }) => {
   // Don't render if no hotels
   if (!hotels || hotels.length === 0) {
@@ -53,7 +55,7 @@ const HotelsSection: React.FC<HotelsSectionProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 lg:gap-8 px-4" role="list" aria-label="Hotel accommodations">
           {hotels.map((hotel) => (
             <article key={hotel.id} role="listitem">
-              <HotelCard hotel={hotel} />
+              <HotelCard hotel={hotel} countrySlug={countrySlug} />
             </article>
           ))}
         </div>

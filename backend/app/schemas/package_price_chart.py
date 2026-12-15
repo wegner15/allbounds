@@ -1,6 +1,14 @@
-from pydantic import BaseModel, Field, field_validator, ConfigDict
+from pydantic import BaseModel, Field, field_validator, model_validator, ConfigDict
 from typing import Optional, List
 from datetime import datetime, date
+
+
+class PriceChartHotelCountrySummary(BaseModel):
+    id: int
+    name: str
+    slug: str
+
+    model_config = ConfigDict(from_attributes=True, extra='ignore')
 
 
 # Hotel Summary for Price Chart Hotel Options
@@ -16,6 +24,15 @@ class PriceChartHotelSummaryResponse(BaseModel):
     cover_image: Optional[str] = None
     image_id: Optional[str] = None
     summary: Optional[str] = None
+    country_id: Optional[int] = None
+    country_slug: Optional[str] = None
+    country: Optional[PriceChartHotelCountrySummary] = None
+
+    @model_validator(mode="after")
+    def populate_country_slug(self) -> "PriceChartHotelSummaryResponse":
+        if not self.country_slug and self.country is not None and self.country.slug:
+            self.country_slug = self.country.slug
+        return self
 
     model_config = ConfigDict(from_attributes=True, extra='ignore')
 

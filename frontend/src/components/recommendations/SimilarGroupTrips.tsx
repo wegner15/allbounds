@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useSimilarGroupTrips } from '../../lib/hooks/useGroupTrips';
 import { getImageUrlWithFallback, IMAGE_VARIANTS } from '../../utils/imageUtils';
 import { Calendar, MapPin, Users } from 'lucide-react';
+import { getGroupTripUrl } from '../../lib/urls';
 
 interface SimilarGroupTripsProps {
   groupTripId: number;
@@ -40,7 +41,7 @@ const SimilarGroupTrips: React.FC<SimilarGroupTripsProps> = ({ groupTripId, limi
         {similarTrips.map((trip) => (
           <Link
             key={trip.id}
-            to={`/group-trips/${trip.slug}`}
+            to={getGroupTripUrl(trip)}
             className="group bg-white rounded-lg overflow-hidden shadow-md hover:shadow-xl transition-shadow duration-300"
           >
             <div className="relative h-48 overflow-hidden">

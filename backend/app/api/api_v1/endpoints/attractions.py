@@ -252,7 +252,7 @@ def create_attraction(
     Create new attraction.
     """
     attraction = attraction_service.create_attraction(db, attraction_in)
-    notify_entity_change(background_tasks, "attraction", attraction)
+    notify_entity_change(background_tasks, "attraction", attraction, db=db)
     return attraction
 
 @router.put("/{attraction_id}", response_model=AttractionResponse)
@@ -273,7 +273,7 @@ def update_attraction(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Attraction not found")
     was_public = is_entity_public(attraction)
     attraction = attraction_service.update_attraction(db, attraction_id=attraction_id, attraction_update=attraction_in)
-    notify_entity_change(background_tasks, "attraction", attraction, force=was_public)
+    notify_entity_change(background_tasks, "attraction", attraction, db=db, force=was_public)
     return attraction
 
 @router.post("/{attraction_id}/cover-image", response_model=AttractionResponse)

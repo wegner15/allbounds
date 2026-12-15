@@ -5,9 +5,10 @@ import { Calendar } from 'lucide-react';
 
 interface ItinerarySectionProps {
   itineraryItems: ItineraryItemDetail[];
+  countrySlug?: string;
 }
 
-const ItinerarySection: React.FC<ItinerarySectionProps> = ({ itineraryItems }) => {
+const ItinerarySection: React.FC<ItinerarySectionProps> = ({ itineraryItems, countrySlug }) => {
   // Track which days are expanded (default: first day expanded)
   const [expandedDays, setExpandedDays] = useState<Set<number>>(
     new Set(itineraryItems.length > 0 ? [itineraryItems[0].id] : [])
@@ -92,6 +93,7 @@ const ItinerarySection: React.FC<ItinerarySectionProps> = ({ itineraryItems }) =
                     itineraryItem={item}
                     isExpanded={expandedDays.has(item.id)}
                     onToggle={() => toggleDay(item.id)}
+                    countrySlug={countrySlug}
                   />
                 </div>
 

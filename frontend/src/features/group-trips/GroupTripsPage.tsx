@@ -4,6 +4,7 @@ import { format } from 'date-fns';
 import DOMPurify from 'dompurify';
 import SeoHead from '../../components/seo/SeoHead';
 import { buildAbsoluteUrl, SITE_NAME, SITE_URL } from '../../lib/seo-config';
+import { getGroupTripUrl } from '../../lib/urls';
 
 // Components
 import Button from '../../components/ui/Button';
@@ -323,7 +324,7 @@ const GroupTripsPage: React.FC = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-8">
                   {currentTrips.map(trip => (
                     <div key={trip.id} className="bg-white rounded-xl shadow-lg overflow-hidden hover:shadow-xl transition-all duration-300 hover:scale-[1.02]">
-                      <Link to={`/group-trips/${trip.slug}`}>
+                      <Link to={getGroupTripUrl(trip)}>
                         <img
                           src={getImageUrlWithFallback(trip.image_id, IMAGE_VARIANTS.LARGE, '/group_trips.jpeg')}
                           alt={trip.name}
@@ -351,7 +352,7 @@ const GroupTripsPage: React.FC = () => {
                           )}
                         </div>
 
-                        <Link to={`/group-trips/${trip.slug}`} className="block">
+                        <Link to={getGroupTripUrl(trip)} className="block">
                           <h3 className="text-lg font-semibold text-charcoal hover:text-hover transition-colors mb-2">
                             {trip.name}
                           </h3>
@@ -445,7 +446,7 @@ const GroupTripsPage: React.FC = () => {
                         {trip.departures && trip.departures.length > 1 && (
                           <div className="mb-4 text-xs text-gray-500">
                             <Link
-                              to={`/group-trips/${trip.slug}`}
+                              to={getGroupTripUrl(trip)}
                               className="text-blue-600 hover:text-blue-800 font-medium"
                             >
                               View all {trip.departures.length} available departures
@@ -482,7 +483,7 @@ const GroupTripsPage: React.FC = () => {
                             <span className="text-gray-600 text-xs">per person</span>
                           </div>
 
-                          <Link to={`/group-trips/${trip.slug}`}>
+                          <Link to={getGroupTripUrl(trip)}>
                             <Button variant="primary" size="md" className="px-6 py-2">
                               View Details & Book
                             </Button>

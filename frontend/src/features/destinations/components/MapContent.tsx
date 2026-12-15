@@ -5,6 +5,7 @@ import type { LatLngExpression } from 'leaflet';
 import { MapPin, Landmark } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { CountryWithDetails } from '../../../lib/types/api';
+import { getAttractionUrl } from '../../../lib/urls';
 import 'leaflet/dist/leaflet.css';
 
 // Fix for default marker icons in Leaflet
@@ -162,7 +163,7 @@ const MapContent: React.FC<MapContentProps> = ({ country }) => {
                     )}
                     {loc.type === 'attraction' && (
                       <Link
-                        to={`/attractions/${loc.slug}/`}
+                        to={getAttractionUrl(loc.slug, country.slug)}
                         className="text-sm text-primary hover:text-primary-dark font-medium inline-flex items-center gap-1"
                       >
                         View Details →

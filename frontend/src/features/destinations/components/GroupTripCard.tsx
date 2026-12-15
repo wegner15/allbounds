@@ -5,6 +5,7 @@ import { Clock, MapPin, Users, Calendar, AlertCircle } from 'lucide-react';
 import OptimizedImage from '../../../components/ui/OptimizedImage';
 import { getResponsiveImageSizes } from '../../../utils/imageUtils';
 import type { GroupTripWithDepartures } from '../../../lib/types/api';
+import { getGroupTripUrl } from '../../../lib/urls';
 
 interface GroupTripCardProps {
   groupTrip: GroupTripWithDepartures;
@@ -37,7 +38,7 @@ const GroupTripCard: React.FC<GroupTripCardProps> = React.memo(({ groupTrip }) =
   return (
     <article className="group bg-white rounded-lg shadow-md overflow-hidden transition-all duration-300 hover:shadow-xl hover:scale-[1.02] flex flex-col h-full">
       <Link
-        to={`/group-trips/${groupTrip.slug}/`}
+        to={getGroupTripUrl(groupTrip)}
         className="flex flex-col h-full min-h-[44px]"
         aria-label={`View details for ${groupTrip.name} group trip`}
       >

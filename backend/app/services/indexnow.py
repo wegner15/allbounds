@@ -34,13 +34,19 @@ INDEXNOW_ENDPOINT = "https://api.indexnow.org/indexnow"
 INDEXNOW_TIMEOUT_SECONDS = 5.0
 MAX_URLS_PER_BATCH = 10_000
 
+# Entities whose canonical public URL is nested under `/destinations/{country_slug}/{section}/{slug}/`
+# (falling back to `/{section}/{slug}/` when no country slug is available).
+_COUNTRY_SCOPED_ENTITIES: Dict[str, str] = {
+    "package": "packages",
+    "hotel": "hotels",
+    "attraction": "attractions",
+    "activity": "activities",
+}
+
 # Mapping from logical entity type to public URL path prefix (single-slug entities).
 _SIMPLE_ENTITY_PREFIXES: Dict[str, str] = {
     "group_trip": "/group-trips",
     "country": "/destinations",
-    "hotel": "/hotels",
-    "attraction": "/attractions",
-    "activity": "/activities",
     "blog": "/blog",
     "blog_post": "/blog",
     "region": "/regions",
@@ -122,12 +128,12 @@ def build_entity_url(
     Build the canonical trailing-slash public URL for an Allbounds entity.
 
     Supported entity types:
-      - package:      /packages/{country_slug}/{slug}/ (falls back to /packages/{slug}/)
+      - package:      /destinations/{country_slug}/packages/{slug}/ (falls back to /packages/{slug}/)
+      - hotel:        /destinations/{country_slug}/hotels/{slug}/ (falls back to /hotels/{slug}/)
+      - attraction:   /destinations/{country_slug}/attractions/{slug}/ (falls back to /attractions/{slug}/)
+      - activity:     /destinations/{first_country_slug}/activities/{slug}/ (falls back to /activities/{slug}/)
       - group_trip:   /group-trips/{slug}/
       - country:      /destinations/{slug}/
-      - hotel:        /hotels/{slug}/
-      - attraction:   /attractions/{slug}/
-      - activity:     /activities/{slug}/
       - blog / blog_post: /blog/{slug}/
       - region:       /regions/{slug}/
       - holiday_type: /holiday-types/{slug}/
@@ -137,11 +143,15 @@ def build_entity_url(
     if not cleaned_slug:
         raise ValueError(f"Cannot build IndexNow URL for '{entity_type}' without a slug")
 
-    if normalized_type == "package":
+    section = _COUNTRY_SCOPED_ENTITIES.get(normalized_type)
+    if section:
         cleaned_country = (country_slug or "").strip().strip("/")
         if cleaned_country:
-            return build_public_url(f"/packages/{cleaned_country}/{cleaned_slug}/", base_url=base_url)
-        return build_public_url(f"/packages/{cleaned_slug}/", base_url=base_url)
+            return build_public_url(
+                f"/destinations/{cleaned_country}/{section}/{cleaned_slug}/",
+                base_url=base_url,
+            )
+        return build_public_url(f"/{section}/{cleaned_slug}/", base_url=base_url)
 
     prefix = _SIMPLE_ENTITY_PREFIXES.get(normalized_type)
     if not prefix:
@@ -296,11 +306,32 @@ def schedule_indexnow_submission(
 
 
 def _resolve_country_slug(entity: Any, db: Optional[Session] = None) -> Optional[str]:
-    """Safely resolve `country.slug` for a Package without triggering broken lazy loads."""
+    """
+    Safely resolve a canonical country slug for country-scoped entities
+    (Package, Hotel, Attraction via `country` / `country_id`, and Activity via
+    the first country in `countries`) without triggering broken lazy loads.
+    """
     try:
         country = getattr(entity, "country", None)
         if country is not None and getattr(country, "slug", None):
             return country.slug
+    except Exception:
+        pass
+
+    try:
+        direct_slug = getattr(entity, "country_slug", None)
+        if isinstance(direct_slug, str) and direct_slug.strip():
+            return direct_slug.strip()
+    except Exception:
+        pass
+
+    try:
+        countries = getattr(entity, "countries", None)
+        if countries:
+            for item in countries:
+                slug = getattr(item, "slug", None)
+                if slug:
+                    return slug
     except Exception:
         pass
 
@@ -361,7 +392,12 @@ def notify_entity_change(
         if not slug:
             return None
 
-        country_slug = _resolve_country_slug(entity, db=db) if entity_type == "package" else None
+        normalized_type = (entity_type or "").strip().lower()
+        country_slug = (
+            _resolve_country_slug(entity, db=db)
+            if normalized_type in _COUNTRY_SCOPED_ENTITIES
+            else None
+        )
         url = build_entity_url(entity_type, slug, country_slug=country_slug)
 
         if schedule_indexnow_submission(background_tasks, [url]):

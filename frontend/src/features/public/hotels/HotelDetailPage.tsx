@@ -1,8 +1,14 @@
-import React, { useState, useMemo } from 'react';
-import { useParams, Link, useLocation } from 'react-router-dom';
+import React, { useState, useMemo, useEffect } from 'react';
+import { useParams, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useHotelBySlug } from '../../../lib/hooks/useHotels';
 import SeoHead from '../../../components/seo/SeoHead';
 import { buildHotelGraph } from '../../../lib/schema-builders';
+import {
+  getDestinationCategoryUrl,
+  getDestinationUrl,
+  getHotelUrl,
+  resolveCountrySlug,
+} from '../../../lib/urls';
 import PackageBookingForm from '../../../components/forms/PackageBookingForm';
 import InquiryForm from '../../../components/forms/InquiryForm';
 import Breadcrumb from '../../../components/layout/Breadcrumb';
@@ -162,9 +168,18 @@ const getCategoryIcon = (category: string) => {
 };
 
 const HotelDetailPage: React.FC = () => {
-  const { slug, destination } = useParams<{ slug: string; destination?: string }>();
+  const { slug } = useParams<{ slug: string; destination?: string }>();
   const location = useLocation();
+  const navigate = useNavigate();
   const { data: hotel, isLoading, error } = useHotelBySlug(slug!);
+
+  useEffect(() => {
+    if (!hotel?.slug) return;
+    const canonical = getHotelUrl(hotel);
+    if (location.pathname !== canonical) {
+      navigate(`${canonical}${location.search}${location.hash}`, { replace: true });
+    }
+  }, [hotel, location.pathname, location.search, location.hash, navigate]);
   const [showBookingForm, setShowBookingForm] = useState(false);
   const [showInquiryForm, setShowInquiryForm] = useState(false);
 
@@ -282,7 +297,8 @@ const HotelDetailPage: React.FC = () => {
     );
   }
 
-  const canonicalHotelPath = `/hotels/${hotel.slug}/`;
+  const hotelCountrySlug = resolveCountrySlug(hotel.country);
+  const canonicalHotelPath = getHotelUrl(hotel);
   const hotelUpdatedAt = (hotel as unknown as { updated_at?: string | null }).updated_at || undefined;
 
   const rawHotelDescription = hotel.summary ||
@@ -332,12 +348,19 @@ const HotelDetailPage: React.FC = () => {
         <div className="bg-white border-b border-gray-100">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
             <Breadcrumb
-              items={[
-                { label: 'Destinations', path: '/destinations/' },
-                { label: hotel?.country?.name || 'Country', path: `/destinations/${hotel?.country?.slug}/` },
-                { label: `${hotel?.country?.name || ''} Hotels`, path: `/destinations/${hotel?.country?.slug}/hotels/` },
-                { label: hotel?.name || 'Hotel' },
-              ]}
+              items={
+                hotelCountrySlug && hotel.country?.name
+                  ? [
+                      { label: 'Destinations', path: '/destinations/' },
+                      { label: hotel.country.name, path: getDestinationUrl(hotelCountrySlug) },
+                      { label: 'Hotels', path: getDestinationCategoryUrl(hotelCountrySlug, 'hotels') },
+                      { label: hotel.name || 'Hotel' },
+                    ]
+                  : [
+                      { label: 'Hotels', path: '/hotels/' },
+                      { label: hotel.name || 'Hotel' },
+                    ]
+              }
             />
           </div>
         </div>

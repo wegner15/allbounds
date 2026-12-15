@@ -1,9 +1,18 @@
 import React, { useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useActivityBySlug, useActivityTrips } from '../../../lib/hooks/useActivities';
 import DOMPurify from 'dompurify';
 import SeoHead from '../../../components/seo/SeoHead';
 import { buildAttractionGraph } from '../../../lib/schema-builders';
+import {
+    getActivityUrl,
+    getDestinationCategoryUrl,
+    getDestinationUrl,
+    getGroupTripUrl,
+    getPackageUrl,
+    resolveCountrySlug,
+} from '../../../lib/urls';
+import Breadcrumb from '../../../components/layout/Breadcrumb';
 import GridGallery from '../../../components/ui/GridGallery';
 import { getImageUrlWithFallback, IMAGE_VARIANTS } from '../../../utils/imageUtils';
 import FromPriceDisplay from '../../../components/ui/FromPriceDisplay';
@@ -15,9 +24,19 @@ import SimilarActivities from '../../../components/recommendations/SimilarActivi
 
 const ActivityDetailPage: React.FC = () => {
     const { slug } = useParams<{ slug: string }>();
+    const location = useLocation();
+    const navigate = useNavigate();
     const { data: activity, isLoading, error } = useActivityBySlug(slug || '');
     const { data: trips } = useActivityTrips(slug || '');
     const [showFullDescription, setShowFullDescription] = React.useState(false);
+
+    useEffect(() => {
+        if (!activity?.slug) return;
+        const canonical = getActivityUrl(activity);
+        if (location.pathname !== canonical) {
+            navigate(`${canonical}${location.search}${location.hash}`, { replace: true });
+        }
+    }, [activity, location.pathname, location.search, location.hash, navigate]);
 
     // Compute Highlights strictly from real API fields (no fabricated fallback copy)
     const highlightsList = React.useMemo(() => {
@@ -154,10 +173,25 @@ const ActivityDetailPage: React.FC = () => {
     }
 
     const allImages = getAllImages();
-    const primaryCountry = activity.countries && activity.countries.length > 0 ? activity.countries[0] : null;
+    const primaryCountry = activity.countries?.find((c) => Boolean(resolveCountrySlug(c))) || null;
+    const primaryCountrySlug = resolveCountrySlug(primaryCountry);
     const activityUpdatedAt = (activity as unknown as { updated_at?: string | null }).updated_at || undefined;
-    const canonicalActivityPath = `/activities/${activity.slug || slug}/`;
+    const canonicalActivityPath = getActivityUrl(activity);
     const activityImage = activity.cover_image?.url || activity.cover_image?.file_path || activity.image_url || undefined;
+
+    const activityBreadcrumbs = primaryCountry && primaryCountrySlug
+        ? [
+            { name: 'Home', url: '/' },
+            { name: 'Destinations', url: '/destinations/' },
+            { name: primaryCountry.name, url: getDestinationUrl(primaryCountrySlug) },
+            { name: 'Activities', url: getDestinationCategoryUrl(primaryCountrySlug, 'activities') },
+            { name: activity.name, url: canonicalActivityPath },
+        ]
+        : [
+            { name: 'Home', url: '/' },
+            { name: 'Activities', url: '/activities/' },
+            { name: activity.name, url: canonicalActivityPath },
+        ];
 
     return (
         <div className="min-h-screen bg-white">
@@ -182,64 +216,28 @@ const ActivityDetailPage: React.FC = () => {
                   country: primaryCountry,
                   touristType: ['Activity', 'Experience'],
                   dateModified: activityUpdatedAt,
-                  breadcrumbs: [
-                    { name: 'Home', url: '/' },
-                    { name: 'Activities', url: '/activities/' },
-                    ...(primaryCountry ? [{ name: primaryCountry.name, url: `/destinations/${primaryCountry.slug}/` }] : []),
-                    { name: activity.name, url: canonicalActivityPath },
-                  ],
+                  breadcrumbs: activityBreadcrumbs,
                 })}
             />
 
             {/* Breadcrumb */}
             <div className="border-b border-gray-200">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-                    <nav className="flex" aria-label="Breadcrumb">
-                        <ol className="flex items-center space-x-4">
-                            <li>
-                                <Link to="/" className="text-gray-400 hover:text-gray-500">
-                                    <svg className="flex-shrink-0 h-5 w-5" fill="currentColor" viewBox="0 0 20 20">
-                                        <path d="M10.707 2.293a1 1 0 00-1.414 0l-7 7a1 1 0 001.414 1.414L4 10.414V17a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 001 1h2a1 1 0 001-1v-6.586l.293.293a1 1 0 001.414-1.414l-7-7z" />
-                                    </svg>
-                                    <span className="sr-only">Home</span>
-                                </Link>
-                            </li>
-                            {primaryCountry && (
-                                <li>
-                                    <div className="flex items-center">
-                                        <svg className="flex-shrink-0 h-5 w-5 text-gray-300" fill="currentColor" viewBox="0 0 20 20">
-                                            <path fillRule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clipRule="evenodd" />
-                                        </svg>
-                                        <Link to={`/destinations/${primaryCountry.slug}/`} className="ml-4 text-sm font-medium text-gray-500 hover:text-gray-700">
-                                            {primaryCountry.name}
-                                        </Link>
-                                    </div>
-                                </li>
-                            )}
-                            {primaryCountry && (
-                                <li>
-                                    <div className="flex items-center">
-                                        <svg className="flex-shrink-0 h-5 w-5 text-gray-300" fill="currentColor" viewBox="0 0 20 20">
-                                            <path fillRule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clipRule="evenodd" />
-                                        </svg>
-                                        <Link to={`/destinations/${primaryCountry.slug}/activities/`} className="ml-4 text-sm font-medium text-gray-500 hover:text-gray-700">
-                                            {primaryCountry.name} Activities
-                                        </Link>
-                                    </div>
-                                </li>
-                            )}
-                            <li>
-                                <div className="flex items-center">
-                                    <svg className="flex-shrink-0 h-5 w-5 text-gray-300" fill="currentColor" viewBox="0 0 20 20">
-                                        <path fillRule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clipRule="evenodd" />
-                                    </svg>
-                                    <span className="ml-4 text-sm font-medium text-gray-500" aria-current="page">
-                                        {activity.name}
-                                    </span>
-                                </div>
-                            </li>
-                        </ol>
-                    </nav>
+                    <Breadcrumb
+                        items={
+                            primaryCountry && primaryCountrySlug
+                                ? [
+                                    { label: 'Destinations', path: '/destinations/' },
+                                    { label: primaryCountry.name, path: getDestinationUrl(primaryCountrySlug) },
+                                    { label: 'Activities', path: getDestinationCategoryUrl(primaryCountrySlug, 'activities') },
+                                    { label: activity.name },
+                                ]
+                                : [
+                                    { label: 'Activities', path: '/activities/' },
+                                    { label: activity.name },
+                                ]
+                        }
+                    />
                 </div>
             </div>
 
@@ -405,7 +403,7 @@ const ActivityDetailPage: React.FC = () => {
                                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                                             {trips.packages.map(pkg => (
                                                 <div key={pkg.id} className="bg-white rounded-xl shadow-md overflow-hidden hover:shadow-xl transition-shadow duration-300 flex flex-col border border-gray-100">
-                                                    <Link to={`/packages/${pkg.country?.slug || 'unknown'}/${pkg.slug}/`} className="relative h-48 overflow-hidden group">
+                                                    <Link to={getPackageUrl(pkg)} className="relative h-48 overflow-hidden group">
                                                         <img
                                                             src={getImageUrlWithFallback(pkg.image_id, IMAGE_VARIANTS.MEDIUM)}
                                                             alt={pkg.name}
@@ -424,7 +422,7 @@ const ActivityDetailPage: React.FC = () => {
                                                             <MapPin className="w-3.5 h-3.5 mr-1" />
                                                             {pkg.country?.name}
                                                         </div>
-                                                        <Link to={`/packages/${pkg.country?.slug || 'unknown'}/${pkg.slug}/`}>
+                                                        <Link to={getPackageUrl(pkg)}>
                                                             <h4 className="text-base font-bold text-gray-900 mb-2 hover:text-teal-600 transition-colors line-clamp-1 font-playfair">
                                                                 {pkg.name}
                                                             </h4>
@@ -458,7 +456,7 @@ const ActivityDetailPage: React.FC = () => {
                                         <div className="grid grid-cols-1 gap-6">
                                             {trips.group_trips.map(trip => (
                                                 <div key={trip.id} className="bg-white rounded-2xl shadow-lg overflow-hidden flex flex-col md:flex-row border border-gray-100 hover:shadow-2xl transition-all duration-300">
-                                                    <Link to={`/group-trips/${trip.slug}/`} className="md:w-2/5 relative overflow-hidden group">
+                                                    <Link to={getGroupTripUrl(trip)} className="md:w-2/5 relative overflow-hidden group">
                                                         <img
                                                             src={getImageUrlWithFallback(trip.image_id, IMAGE_VARIANTS.MEDIUM)}
                                                             alt={trip.name}
@@ -475,7 +473,7 @@ const ActivityDetailPage: React.FC = () => {
                                                             <MapPin className="w-3.5 h-3.5 mr-1" />
                                                             {trip.country?.name}
                                                         </div>
-                                                        <Link to={`/group-trips/${trip.slug}/`}>
+                                                        <Link to={getGroupTripUrl(trip)}>
                                                             <h4 className="text-xl font-bold text-gray-900 mb-3 hover:text-amber-600 transition-colors line-clamp-1 font-playfair">
                                                                 {trip.name}
                                                             </h4>
@@ -501,7 +499,7 @@ const ActivityDetailPage: React.FC = () => {
                                                                 <span className="text-xl font-black text-gray-900">${trip.price}</span>
                                                             </div>
                                                             <Link
-                                                                to={`/group-trips/${trip.slug}/`}
+                                                                to={getGroupTripUrl(trip)}
                                                                 className="bg-gray-900 hover:bg-gray-700 text-white font-bold py-2.5 px-5 rounded-xl transition-all shadow-lg shadow-gray-200"
                                                             >
                                                                 View Details

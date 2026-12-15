@@ -3,6 +3,15 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useCountryDetails } from '../../lib/hooks/useCountries';
 import SeoHead from '../../components/seo/SeoHead';
 import { buildCollectionPageGraph } from '../../lib/schema-builders';
+import {
+    getActivityUrl,
+    getAttractionUrl,
+    getDestinationCategoryUrl,
+    getDestinationUrl,
+    getGroupTripUrl,
+    getHotelUrl,
+    getPackageUrl,
+} from '../../lib/urls';
 import { CountryDetailSkeleton } from './components/CountryDetailSkeleton';
 import { NotFoundError, NetworkError, DestinationErrorDisplay } from './components/DestinationErrorDisplay';
 import DestinationHeroSection from './components/DestinationHeroSection';
@@ -169,35 +178,35 @@ const CountryCategoryPage: React.FC = () => {
         ? customIntro.description
         : getCategoryDescription();
 
-    const canonicalCategoryPath = `/destinations/${country.slug}/${canonicalCategory}/`;
+    const canonicalCategoryPath = getDestinationCategoryUrl(country.slug, canonicalCategory as any);
     const collectionItems =
         category === 'attractions'
             ? (country.attractions || []).slice(0, 20).map((a) => ({
                   name: a.name,
-                  url: `/attractions/${a.slug}/`,
+                  url: getAttractionUrl(a, country.slug),
                   description: a.summary || a.description,
               }))
             : category === 'hotels'
               ? (country.hotels || []).slice(0, 20).map((h) => ({
                     name: h.name,
-                    url: `/hotels/${h.slug}/`,
+                    url: getHotelUrl(h, country.slug),
                     description: h.summary || h.description,
                 }))
               : category === 'activities'
                 ? (country.activities || []).slice(0, 20).map((a) => ({
                       name: a.name,
-                      url: `/activities/${a.slug}/`,
+                      url: getActivityUrl(a, country.slug),
                       description: a.summary || a.description,
                   }))
                 : category === 'group-trips'
                   ? (country.group_trips || []).slice(0, 20).map((g) => ({
                         name: g.name,
-                        url: `/group-trips/${g.slug}/`,
+                        url: getGroupTripUrl(g),
                         description: g.description,
                     }))
                   : (country.packages || []).slice(0, 20).map((p) => ({
                         name: p.name,
-                        url: `/packages/${country.slug}/${p.slug}/`,
+                        url: getPackageUrl(p, country.slug),
                         description: p.summary || p.description,
                     }));
 
@@ -210,7 +219,7 @@ const CountryCategoryPage: React.FC = () => {
         breadcrumbs: [
             { name: 'Home', url: '/' },
             { name: 'Destinations', url: '/destinations/' },
-            { name: country.name, url: `/destinations/${country.slug}/` },
+            { name: country.name, url: getDestinationUrl(country.slug) },
             { name: getCategoryLabel(), url: canonicalCategoryPath },
         ],
     });

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import DOMPurify from 'dompurify';
 import SeoHead from '../../../components/seo/SeoHead';
 import { buildCollectionPageGraph } from '../../../lib/schema-builders';
+import { getHotelUrl } from '../../../lib/urls';
 import { useHotels } from '../../../lib/hooks/useHotels';
 import { useHotelTypes } from '../../../lib/hooks/useHotelTypes';
 import { getImageUrlWithFallback, IMAGE_VARIANTS } from '../../../utils/imageUtils';
@@ -111,7 +112,7 @@ const HotelListPage: React.FC = () => {
           canonicalPath: '/hotels/',
           items: filteredHotels.slice(0, 30).map((h) => ({
             name: h.name,
-            url: `/hotels/${h.slug}/`,
+            url: getHotelUrl(h),
             description: h.description,
             image: h.image_id || h.image_url ? getImageUrlWithFallback(h.image_id || h.image_url, IMAGE_VARIANTS.MEDIUM) : undefined,
           })),
@@ -285,7 +286,7 @@ const HotelListPage: React.FC = () => {
                         <div className="p-5">
                           <div className="flex items-start justify-between mb-2">
                             <h3 className="text-lg font-bold text-gray-900 line-clamp-1 group-hover:text-teal-600 transition-colors">
-                              <Link to={`/hotels/${hotel.slug}/`}>
+                              <Link to={getHotelUrl(hotel)}>
                                 {hotel.name}
                               </Link>
                             </h3>
@@ -320,7 +321,7 @@ const HotelListPage: React.FC = () => {
                               {hotel.check_in_time && <span>In: {hotel.check_in_time}</span>}
                             </div>
                             <Link
-                              to={`/hotels/${hotel.slug}/`}
+                              to={getHotelUrl(hotel)}
                               className="text-teal-600 font-semibold text-sm hover:text-teal-700 flex items-center"
                             >
                               Details
@@ -360,7 +361,7 @@ const HotelListPage: React.FC = () => {
                       <div className="p-5">
                         <div className="flex items-start justify-between mb-2">
                           <h3 className="text-lg font-bold text-gray-900 line-clamp-1 group-hover:text-teal-600 transition-colors">
-                            <Link to={`/hotels/${hotel.slug}/`}>{hotel.name}</Link>
+                            <Link to={getHotelUrl(hotel)}>{hotel.name}</Link>
                           </h3>
                         </div>
                         <div className="flex items-center mb-3">
@@ -368,7 +369,7 @@ const HotelListPage: React.FC = () => {
                           {hotel.city && <span className="text-sm text-gray-500 truncate">{hotel.city}</span>}
                         </div>
                         <Link
-                          to={`/hotels/${hotel.slug}/`}
+                          to={getHotelUrl(hotel)}
                           className="mt-2 text-teal-600 font-semibold text-sm hover:text-teal-700 flex items-center"
                         >
                           View Details

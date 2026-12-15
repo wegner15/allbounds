@@ -3,6 +3,7 @@ import { Download, Printer, X, FileText, Loader2, Sparkles } from 'lucide-react'
 import type { PackageDetailResponse, PriceChartDetail } from '../../../lib/types/api';
 import { PackageBrochureDocument } from './PackageBrochureDocument';
 import { usePackageBrochurePdf } from '../../../lib/hooks/usePackageBrochurePdf';
+import { getPackageUrl } from '../../../lib/urls';
 // PDF component is lazy-imported inside handleDownload to keep the bundle lean
 
 interface PackageBrochureModalProps {
@@ -53,11 +54,11 @@ export const PackageBrochureModal: React.FC<PackageBrochureModalProps> = ({
 
   if (!isOpen) return null;
 
-  const destinationSlug = packageData.country?.slug || 'destinations';
+  const packagePath = getPackageUrl(packageData);
   const tourUrl =
     typeof window !== 'undefined' && window.location?.origin
-      ? `${window.location.origin}/packages/${destinationSlug}/${packageData.slug}`
-      : `https://allboundvacations.com/packages/${destinationSlug}/${packageData.slug}`;
+      ? `${window.location.origin}${packagePath}`
+      : `https://allboundvacations.com${packagePath}`;
 
   const handleDownload = async () => {
     try {

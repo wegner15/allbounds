@@ -182,13 +182,17 @@ class AttractionService:
         Retrieve a specific attraction by ID with details.
         By default, include_inactive is True so admin operations (editing, reactivating) work.
         """
+        from app.models.activity import Activity
+        from app.models.hotel import Hotel
+        from app.models.package import Package
+
         query = (
             db.query(Attraction)
             .options(
                 joinedload(Attraction.country),
-                joinedload(Attraction.activities),
-                joinedload(Attraction.hotels),  # Explicitly load hotels
-                joinedload(Attraction.packages), # Explicitly load packages
+                joinedload(Attraction.activities).joinedload(Activity.countries),
+                joinedload(Attraction.hotels).joinedload(Hotel.country),  # Explicitly load hotels with country
+                joinedload(Attraction.packages).joinedload(Package.country), # Explicitly load packages with country
                 joinedload(Attraction.group_trips), # Explicitly load group trips
                 joinedload(Attraction.tags), # Explicitly load tags
             )
@@ -202,13 +206,17 @@ class AttractionService:
         """
         Retrieve a specific attraction by slug with details.
         """
+        from app.models.activity import Activity
+        from app.models.hotel import Hotel
+        from app.models.package import Package
+
         query = (
             db.query(Attraction)
             .options(
                 joinedload(Attraction.country),
-                joinedload(Attraction.activities),
-                joinedload(Attraction.hotels),  # Explicitly load hotels
-                joinedload(Attraction.packages), # Explicitly load packages
+                joinedload(Attraction.activities).joinedload(Activity.countries),
+                joinedload(Attraction.hotels).joinedload(Hotel.country),  # Explicitly load hotels with country
+                joinedload(Attraction.packages).joinedload(Package.country), # Explicitly load packages with country
                 joinedload(Attraction.group_trips), # Explicitly load group trips
                 joinedload(Attraction.tags), # Explicitly load tags
             )

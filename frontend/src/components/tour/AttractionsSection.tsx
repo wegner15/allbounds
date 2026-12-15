@@ -7,11 +7,13 @@ import { Landmark, ArrowRight } from 'lucide-react';
 interface AttractionsSectionProps {
   attractions: AttractionSummary[];
   showViewAll?: boolean;
+  countrySlug?: string;
 }
 
 const AttractionsSection: React.FC<AttractionsSectionProps> = ({ 
   attractions, 
-  showViewAll = false 
+  showViewAll = false,
+  countrySlug,
 }) => {
   // Don't render if no attractions
   if (!attractions || attractions.length === 0) {
@@ -53,7 +55,7 @@ const AttractionsSection: React.FC<AttractionsSectionProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 px-4" role="list" aria-label="Tour attractions">
           {attractions.map((attraction) => (
             <article key={attraction.id} role="listitem">
-              <AttractionCard attraction={attraction} />
+              <AttractionCard attraction={attraction} countrySlug={countrySlug} />
             </article>
           ))}
         </div>

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Star, Heart, Clock } from 'lucide-react';
 import { useTrendingActivities } from '../../hooks/useTrendingActivities';
 import { useCountriesWithActivities } from '../../hooks/useRecommendedHotels';
+import { getActivityUrl } from '../../../../lib/urls';
 
 const TrendingActivities: React.FC = () => {
   const { data: availableCountries, isLoading: countriesLoading } = useCountriesWithActivities(true);
@@ -102,7 +103,7 @@ const TrendingActivities: React.FC = () => {
             ) : activities.slice(0, 8).map(activity => (
               <Link
                 key={activity.id}
-                to={`/activities/${activity.slug}/`}
+                to={getActivityUrl(activity, availableCountries?.find((c) => c.name === activeTab)?.slug)}
                 className="bg-white rounded-lg overflow-hidden border border-gray-200 hover:shadow-xl transition-shadow duration-300 group block flex-shrink-0 w-80"
               >
                 <div className="relative">

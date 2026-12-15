@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useSimilarPackages } from '../../lib/hooks/usePackages';
 import { getImageUrlWithFallback, IMAGE_VARIANTS } from '../../utils/imageUtils';
 import { Calendar, MapPin, DollarSign } from 'lucide-react';
+import { getPackageUrl } from '../../lib/urls';
 
 interface SimilarPackagesProps {
   packageId: number;
@@ -40,7 +41,7 @@ const SimilarPackages: React.FC<SimilarPackagesProps> = ({ packageId, limit = 4 
         {similarPackages.map((pkg) => (
           <Link
             key={pkg.id}
-            to={`/packages/${pkg.country?.slug || 'unknown'}/${pkg.slug}`}
+            to={getPackageUrl(pkg)}
             className="group bg-white rounded-lg overflow-hidden shadow-md hover:shadow-xl transition-shadow duration-300"
           >
             <div className="relative h-48 overflow-hidden">

@@ -1,5 +1,6 @@
 import React from 'react';
 import { useParams, Link } from 'react-router-dom';
+import { getAttractionUrl, getGroupTripUrl, getHotelUrl, getPackageUrl } from '../../lib/urls';
 import { useQuery } from '@tanstack/react-query';
 import DOMPurify from 'dompurify';
 import SeoHead from '../../components/seo/SeoHead';
@@ -190,7 +191,7 @@ const CountryDetailPage: React.FC = () => {
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {country.packages.slice(0, 4).map(pkg => (
-                      <Link key={pkg.id} to={`/packages/${pkg.slug}`} className="group">
+                      <Link key={pkg.id} to={getPackageUrl(pkg, country.slug)} className="group">
                         <div className="border rounded-lg overflow-hidden hover:shadow-md transition-shadow">
                           <img
                             src={getImageUrlWithFallback(pkg.image_id, IMAGE_VARIANTS.MEDIUM, '/home-heros/hero4.jpeg')}
@@ -228,7 +229,7 @@ const CountryDetailPage: React.FC = () => {
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {country.group_trips.slice(0, 4).map(trip => (
-                      <Link key={trip.id} to={`/group-trips/${trip.slug}`} className="group">
+                      <Link key={trip.id} to={getGroupTripUrl(trip)} className="group">
                         <div className="border rounded-lg overflow-hidden hover:shadow-md transition-shadow">
                           <img
                             src={getImageUrlWithFallback(trip.image_id, IMAGE_VARIANTS.MEDIUM, '/group_trips.jpeg')}
@@ -294,7 +295,7 @@ const CountryDetailPage: React.FC = () => {
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {country.attractions.slice(0, 6).map(attraction => (
-                      <Link key={attraction.id} to={`/attractions/${attraction.slug}`} className="group">
+                      <Link key={attraction.id} to={getAttractionUrl(attraction, country.slug)} className="group">
                         <div className="flex space-x-3 p-3 border rounded-lg hover:shadow-md transition-shadow">
                           <img
                             src={getImageUrlWithFallback(attraction.cover_image || attraction.image_id, IMAGE_VARIANTS.THUMBNAIL, '/home-heros/hero1.jpeg')}
@@ -326,7 +327,7 @@ const CountryDetailPage: React.FC = () => {
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {prioritizedHotels.slice(0, 4).map(hotel => (
-                      <Link key={hotel.id} to={`/hotels/${hotel.slug}`} className="group">
+                      <Link key={hotel.id} to={getHotelUrl(hotel, country.slug)} className="group">
                         <div className="border rounded-lg overflow-hidden hover:shadow-md transition-shadow">
                           <img
                             src={getImageUrlWithFallback(hotel.cover_image || hotel.image_id || hotel.image_url, IMAGE_VARIANTS.MEDIUM, '/home-heros/hero4.jpeg')}

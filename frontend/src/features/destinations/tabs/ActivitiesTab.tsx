@@ -35,7 +35,7 @@ const ActivitiesTab: React.FC<ActivitiesTabProps> = ({ countryId, preview = fals
             <h2 className="text-2xl font-playfair font-bold text-gray-900 mb-6">{title || "Exciting Activities"}</h2>
             <PaginatedGrid
                 items={activeActivities}
-                renderItem={(act: any) => <ActivityCard activity={act} />}
+                renderItem={(act: any) => <ActivityCard activity={act} countrySlug={destinationSlug} />}
                 emptyMessage="No activities listed for this destination yet."
                 itemsPerPage={preview ? 9 : 9}
                 showPagination={!preview}

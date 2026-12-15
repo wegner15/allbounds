@@ -35,7 +35,7 @@ const AttractionsTab: React.FC<AttractionsTabProps> = ({ countryName, preview = 
             <h2 className="text-2xl font-playfair font-bold text-gray-900 mb-6">{title || "Must-See Attractions"}</h2>
             <PaginatedGrid
                 items={activeAttractions}
-                renderItem={(attr) => <AttractionCard attraction={attr as any} />}
+                renderItem={(attr) => <AttractionCard attraction={attr as any} countrySlug={destinationSlug} />}
                 emptyMessage="No attractions listed for this destination yet."
                 itemsPerPage={preview ? 9 : 9}
                 showPagination={!preview}

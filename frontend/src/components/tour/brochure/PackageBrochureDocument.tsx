@@ -1,4 +1,5 @@
 import React from 'react';
+import { getPackageUrl } from '../../../lib/urls';
 import {
   MapPin,
   CheckCircle2,
@@ -111,11 +112,11 @@ export const PackageBrochureDocument: React.FC<PackageBrochureDocumentProps> = (
     ? getImageUrlWithFallback(packageData.image_id, IMAGE_VARIANTS.LARGE)
     : 'https://images.unsplash.com/photo-1516426122078-c23e76319801?auto=format&fit=crop&w=1200&q=80';
 
-  const destinationSlug = packageData.country?.slug || 'destinations';
+  const packagePath = getPackageUrl(packageData);
   const tourUrl =
     typeof window !== 'undefined' && window.location?.origin
-      ? `${window.location.origin}/packages/${destinationSlug}/${packageData.slug}`
-      : `https://allbounds.com/packages/${destinationSlug}/${packageData.slug}`;
+      ? `${window.location.origin}${packagePath}`
+      : `https://allboundvacations.com${packagePath}`;
 
   // Content-weighted itinerary pagination
   const itineraryItems = packageData.itinerary_items || [];

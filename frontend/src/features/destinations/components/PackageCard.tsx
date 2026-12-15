@@ -5,12 +5,14 @@ import { Clock, MapPin } from 'lucide-react';
 import OptimizedImage from '../../../components/ui/OptimizedImage';
 import { getResponsiveImageSizes } from '../../../utils/imageUtils';
 import type { Package } from '../../../lib/types/api';
+import { getPackageUrl } from '../../../lib/urls';
 
 interface PackageCardProps {
   package: Package;
+  countrySlug?: string;
 }
 
-const PackageCard: React.FC<PackageCardProps> = React.memo(({ package: pkg }) => {
+const PackageCard: React.FC<PackageCardProps> = React.memo(({ package: pkg, countrySlug }) => {
   // Sanitize and truncate description
   const sanitizedDescription = pkg.summary || pkg.description
     ? DOMPurify.sanitize(pkg.summary || pkg.description || '')
@@ -35,7 +37,7 @@ const PackageCard: React.FC<PackageCardProps> = React.memo(({ package: pkg }) =>
   return (
     <article className="group bg-white rounded-lg shadow-md overflow-hidden transition-all duration-300 hover:shadow-xl hover:scale-[1.02] flex flex-col h-full">
       <Link
-        to={`/packages/${pkg.country?.slug || 'unknown'}/${pkg.slug}/`}
+        to={getPackageUrl(pkg, countrySlug)}
         className="flex flex-col h-full min-h-[44px]"
         aria-label={`View details for ${pkg.name} package`}
       >

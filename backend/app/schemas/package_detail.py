@@ -1,7 +1,7 @@
 """
 Comprehensive schema for package detail page with all relationships.
 """
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from typing import Optional, List
 from datetime import datetime, date, time
 
@@ -65,8 +65,17 @@ class HotelSummary(BaseModel):
     longitude: Optional[float] = None
     image_id: Optional[str] = None
     image_url: Optional[str] = None
+    country_id: Optional[int] = None
+    country_slug: Optional[str] = None
+    country: Optional[CountrySummary] = None
     amenities: List[AmenitySummary] = []
-    
+
+    @model_validator(mode="after")
+    def populate_country_slug(self) -> "HotelSummary":
+        if not self.country_slug and self.country is not None and self.country.slug:
+            self.country_slug = self.country.slug
+        return self
+
     class Config:
         from_attributes = True
 
@@ -82,7 +91,16 @@ class AttractionSummary(BaseModel):
     longitude: Optional[float] = None
     image_id: Optional[str] = None
     image_url: Optional[str] = None
-    
+    country_id: Optional[int] = None
+    country_slug: Optional[str] = None
+    country: Optional[CountrySummary] = None
+
+    @model_validator(mode="after")
+    def populate_country_slug(self) -> "AttractionSummary":
+        if not self.country_slug and self.country is not None and self.country.slug:
+            self.country_slug = self.country.slug
+        return self
+
     class Config:
         from_attributes = True
 
@@ -109,7 +127,17 @@ class ActivitySummary(BaseModel):
     summary: Optional[str] = None
     description: Optional[str] = None
     duration_minutes: Optional[int] = None
-    
+    country_slug: Optional[str] = None
+    countries: List[CountrySummary] = []
+
+    @model_validator(mode="after")
+    def populate_country_slug(self) -> "ActivitySummary":
+        if not self.country_slug and self.countries:
+            first_slug = next((c.slug for c in self.countries if c.slug), None)
+            if first_slug:
+                self.country_slug = first_slug
+        return self
+
     class Config:
         from_attributes = True
 

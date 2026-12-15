@@ -9,6 +9,7 @@ import {
 } from '@react-pdf/renderer';
 import type { PackageDetailResponse, PriceChartDetail } from '../../../lib/types/api';
 import { getImageUrlWithFallback, IMAGE_VARIANTS } from '../../../utils/imageUtils';
+import { getPackageUrl } from '../../../lib/urls';
 
 // ─── Colour palette ───────────────────────────────────────────────────────────
 const C = {
@@ -250,8 +251,7 @@ export const PackageBrochurePdf: React.FC<Props> = ({
   const heroUrl = packageData.image_id
     ? getImageUrlWithFallback(packageData.image_id, IMAGE_VARIANTS.LARGE)
     : undefined;
-  const slug = packageData.country?.slug || 'destinations';
-  const tourUrl = `https://allboundvacations.com/packages/${slug}/${packageData.slug}`;
+  const tourUrl = `https://allboundvacations.com${getPackageUrl(packageData)}`;
   const startingPrice = packageData.price || (activeCharts[0]?.price ?? null);
   const currentYear = new Date().getFullYear();
   const itinPages = paginateItinerary(packageData.itinerary_items || []);

@@ -3,12 +3,14 @@ import { Link } from 'react-router-dom';
 import type { Activity } from '../../../lib/types/api';
 import OptimizedImage from '../../../components/ui/OptimizedImage';
 import { getResponsiveImageSizes } from '../../../utils/imageUtils';
+import { getActivityUrl } from '../../../lib/urls';
 
 interface ActivityCardProps {
   activity: Activity;
+  countrySlug?: string;
 }
 
-const ActivityCard: React.FC<ActivityCardProps> = React.memo(({ activity }) => {
+const ActivityCard: React.FC<ActivityCardProps> = React.memo(({ activity, countrySlug }) => {
   // Robust image identification: 
   // 1. Check for manually resolved image_id (from country detail endpoints)
   // 2. Check for cover_image.url (from activities list endpoint)
@@ -18,7 +20,7 @@ const ActivityCard: React.FC<ActivityCardProps> = React.memo(({ activity }) => {
   return (
     <article className="group relative overflow-hidden rounded-lg shadow-md hover:shadow-xl transition-all duration-300 transform hover:scale-105">
       <Link
-        to={`/activities/${activity.slug}/`}
+        to={getActivityUrl(activity, countrySlug)}
         className="block min-h-[44px]"
         aria-label={`View details for ${activity.name} activity`}
       >

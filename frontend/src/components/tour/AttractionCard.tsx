@@ -3,18 +3,20 @@ import { Link } from 'react-router-dom';
 import OptimizedImage from '../ui/OptimizedImage';
 import { getResponsiveImageSizes } from '../../utils/imageUtils';
 import type { AttractionSummary } from '../../lib/types/api';
+import { getAttractionUrl } from '../../lib/urls';
 import { MapPin } from 'lucide-react';
 
 interface AttractionCardProps {
   attraction: AttractionSummary;
+  countrySlug?: string;
 }
 
-const AttractionCard: React.FC<AttractionCardProps> = ({ attraction }) => {
-  const { name, slug, summary, description, city, image_id } = attraction;
+const AttractionCard: React.FC<AttractionCardProps> = ({ attraction, countrySlug }) => {
+  const { name, summary, description, city, image_id } = attraction;
 
   return (
     <Link
-      to={`/attractions/${slug}/`}
+      to={getAttractionUrl(attraction, countrySlug)}
       className="group bg-white rounded-xl shadow-md overflow-hidden transition-all duration-300 hover:shadow-2xl hover:-translate-y-2 border border-gray-100 hover:border-accent/30 animate-fade-in"
     >
       {/* Attraction Image with square aspect ratio */}

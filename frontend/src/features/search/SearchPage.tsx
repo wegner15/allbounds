@@ -3,6 +3,16 @@ import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { Search, Filter, MapPin, Calendar, DollarSign, Clock } from 'lucide-react';
 import SeoHead from '../../components/seo/SeoHead';
 import { getCloudflareImageUrl } from '../../utils/cloudflareImageUtils';
+import {
+  getActivityUrl,
+  getAttractionUrl,
+  getBlogUrl,
+  getDestinationUrl,
+  getGroupTripUrl,
+  getHotelUrl,
+  getPackageUrl,
+  getRegionUrl,
+} from '../../lib/urls';
 
 // API Hooks
 import { useSearch, type MeilisearchHit } from '../../lib/hooks/useSearch';
@@ -15,51 +25,39 @@ import Button from '../../components/ui/Button';
 const INDEX_CONFIG: Record<string, { label: string; route: (hit: MeilisearchHit) => string }> = {
   regions: {
     label: 'Regions',
-    route: (hit) => `/destinations/${hit.slug}`
+    route: (hit) => getRegionUrl(hit.slug)
   },
   countries: {
     label: 'Countries',
-    route: (hit) => `/destinations/${hit.slug}`
+    route: (hit) => getDestinationUrl(hit.slug)
   },
   packages: {
     label: 'Packages',
-    route: (hit) => {
-      const countrySlug = hit.country_slug || hit.country?.slug || hit.countries?.[0]?.slug;
-      return countrySlug ? `/packages/${countrySlug}/${hit.slug}` : `/packages/${hit.slug}`;
-    }
+    route: (hit) => getPackageUrl(hit, hit.countries?.[0]?.slug)
   },
   group_trips: {
     label: 'Group Trips',
-    route: (hit) => `/group-trips/${hit.slug}`
+    route: (hit) => getGroupTripUrl(hit.slug)
   },
   activities: {
     label: 'Activities',
-    route: (hit) => {
-      const countrySlug = hit.country_slug || hit.country?.slug || hit.countries?.[0]?.slug;
-      return countrySlug ? `/activities/${countrySlug}/${hit.slug}` : `/activities/${hit.slug}`;
-    }
+    route: (hit) => getActivityUrl(hit)
   },
   attractions: {
     label: 'Attractions',
-    route: (hit) => {
-      const countrySlug = hit.country_slug || hit.country?.slug || hit.countries?.[0]?.slug;
-      return countrySlug ? `/attractions/${countrySlug}/${hit.slug}` : `/attractions/${hit.slug}`;
-    }
+    route: (hit) => getAttractionUrl(hit, hit.countries?.[0]?.slug)
   },
   accommodations: {
     label: 'Accommodations',
-    route: (hit) => {
-      const countrySlug = hit.country_slug || hit.country?.slug || hit.countries?.[0]?.slug;
-      return countrySlug ? `/hotels/${countrySlug}/${hit.slug}` : `/hotels/${hit.slug}`;
-    }
+    route: (hit) => getHotelUrl(hit, hit.countries?.[0]?.slug)
   },
   blog_posts: {
     label: 'Blog Posts',
-    route: (hit) => `/blog/${hit.slug}`
+    route: (hit) => getBlogUrl(hit.slug)
   },
   hotel_types: {
     label: 'Hotel Types',
-    route: () => `/hotels`
+    route: () => `/hotels/`
   },
   inclusions: {
     label: 'Inclusions',

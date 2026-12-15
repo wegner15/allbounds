@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from typing import Optional, List, ClassVar, Type, Any
 from datetime import datetime
 
@@ -6,6 +6,15 @@ from datetime import datetime
 from app.schemas.country import CountryResponse
 from app.schemas.activity import ActivityResponse
 from app.schemas.content_tag import ContentTagResponse
+
+class SimplifiedHotelCountryResponse(BaseModel):
+    id: int
+    name: str
+    slug: str
+
+    class Config:
+        from_attributes = True
+
 
 # Simplified hotel schema for use in attraction responses (avoids circular imports)
 class SimplifiedHotelResponse(BaseModel):
@@ -18,7 +27,15 @@ class SimplifiedHotelResponse(BaseModel):
     image_url: Optional[str] = None
     cover_image: Optional[str] = None
     country_id: Optional[int] = None
+    country_slug: Optional[str] = None
+    country: Optional[SimplifiedHotelCountryResponse] = None
     image_id: Optional[str] = None  # Added image_id to schema so it can be used for computation
+
+    @model_validator(mode="after")
+    def populate_country_slug(self) -> "SimplifiedHotelResponse":
+        if not self.country_slug and self.country is not None and self.country.slug:
+            self.country_slug = self.country.slug
+        return self
 
     @field_validator('cover_image', 'image_url', mode='before')
     @classmethod

@@ -449,7 +449,9 @@ class HotelService:
         """
         query = db.query(Hotel).options(
             joinedload(Hotel.media_assets),
-            joinedload(Hotel.price_charts)
+            joinedload(Hotel.price_charts),
+            joinedload(Hotel.country),
+            joinedload(Hotel.hotel_type),
         ).filter(Hotel.slug == slug)
         if not include_inactive:
             query = query.filter(Hotel.is_active == True)

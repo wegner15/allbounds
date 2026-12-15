@@ -5,6 +5,7 @@ import { MapPin, Building2, Star, Clock, BedDouble, ArrowRight } from 'lucide-re
 import OptimizedImage from '../../../components/ui/OptimizedImage';
 import { getResponsiveImageSizes } from '../../../utils/imageUtils';
 import type { Hotel } from '../../../lib/types/api';
+import { getHotelUrl } from '../../../lib/urls';
 
 export const calculateHotelLowestPrice = (hotel: any): number | null => {
   if (typeof hotel.lowestPrice === 'number' && hotel.lowestPrice > 0) {
@@ -68,9 +69,10 @@ export const getHotelNightDurations = (hotel: any): number[] => {
 interface HotelCardProps {
   hotel: Hotel & { cover_image?: string | null; lowestPrice?: number | null };
   isHotelPackage?: boolean;
+  countrySlug?: string;
 }
 
-const HotelCard: React.FC<HotelCardProps> = React.memo(({ hotel, isHotelPackage = false }) => {
+const HotelCard: React.FC<HotelCardProps> = React.memo(({ hotel, isHotelPackage = false, countrySlug }) => {
   // Sanitize and truncate description
   const sanitizedDescription = hotel.summary || hotel.description
     ? DOMPurify.sanitize(hotel.summary || hotel.description || '')
@@ -99,7 +101,7 @@ const HotelCard: React.FC<HotelCardProps> = React.memo(({ hotel, isHotelPackage 
   return (
     <article className="group bg-white rounded-lg shadow-md overflow-hidden transition-all duration-300 hover:shadow-xl hover:scale-[1.02] flex flex-col h-full">
       <Link
-        to={`/hotels/${hotel.slug}/`}
+        to={getHotelUrl(hotel, countrySlug)}
         className="flex flex-col h-full min-h-[44px]"
         aria-label={`View details for ${hotel.name} hotel`}
       >

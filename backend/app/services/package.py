@@ -243,23 +243,25 @@ class PackageService:
             # Load tags (collection)
             selectinload(Package.tags),
             # Load itinerary items with nested relationships (collections)
+            selectinload(Package.itinerary_items).selectinload(ItineraryItem.hotels).joinedload(Hotel.country),
             selectinload(Package.itinerary_items).selectinload(ItineraryItem.hotels).selectinload(Hotel.amenities),
             selectinload(Package.itinerary_items).selectinload(ItineraryItem.hotels).selectinload(Hotel.media_assets),
-            selectinload(Package.itinerary_items).selectinload(ItineraryItem.attractions),
+            selectinload(Package.itinerary_items).selectinload(ItineraryItem.attractions).joinedload(Attraction.country),
             selectinload(Package.itinerary_items).selectinload(ItineraryItem.custom_activities),
-            selectinload(Package.itinerary_items).selectinload(ItineraryItem.linked_activities),
+            selectinload(Package.itinerary_items).selectinload(ItineraryItem.linked_activities).selectinload(Activity.countries),
             # Load inclusions and exclusions (collections)
             selectinload(Package.inclusion_items),
             selectinload(Package.exclusion_items),
-            # Load hotels with amenities (collections)
+            # Load hotels with amenities and country (collections)
+            selectinload(Package.hotels).joinedload(Hotel.country),
             selectinload(Package.hotels).selectinload(Hotel.amenities),
             selectinload(Package.hotels).selectinload(Hotel.media_assets),
-            # Load attractions (collection)
-            selectinload(Package.attractions),
+            # Load attractions with country (collection)
+            selectinload(Package.attractions).joinedload(Attraction.country),
             # Load reviews (only approved ones) (collection)
             selectinload(Package.reviews),
-            # Load price charts with hotel options (collections)
-            selectinload(Package.price_charts).selectinload(PackagePriceChart.hotel_options).joinedload(PackagePriceChartHotel.hotel),
+            # Load price charts with hotel options and hotel country (collections)
+            selectinload(Package.price_charts).selectinload(PackagePriceChart.hotel_options).joinedload(PackagePriceChartHotel.hotel).joinedload(Hotel.country),
             # Load linked blog posts
             selectinload(Package.blog_posts),
         ).filter(

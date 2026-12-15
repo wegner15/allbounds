@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from 'react';
-import { useParams } from 'react-router-dom';
+import React, { useState, useMemo, useEffect } from 'react';
+import { useParams, useLocation, useNavigate, Link } from 'react-router-dom';
 import { useComprehensivePackageBySlug, useRecommendedPackages } from '../../lib/hooks/usePackages';
 import { HeroSection, OverviewSection, ItinerarySection, InclusionsExclusionsSection, HotelsSection, AttractionsSection, GallerySection, ReviewsSection, BookingSidebar, StickyNavigation, RecommendedTours, BlogsSection, PackageBrochureModal } from '../../components/tour';
 import ItineraryMapLeaflet from '../../components/tour/ItineraryMapLeaflet';
@@ -13,11 +13,20 @@ import SeasonalPricingTable from '../../components/common/SeasonalPricingTable';
 import { useEntityPriceCharts } from '../../lib/hooks/usePackagePriceCharts';
 import SeoHead from '../../components/seo/SeoHead';
 import { buildPackageGraph } from '../../lib/schema-builders';
+import {
+  getDestinationCategoryUrl,
+  getDestinationUrl,
+  getHolidayTypeUrl,
+  getPackageUrl,
+  resolveCountrySlug,
+} from '../../lib/urls';
 import DestinationFAQ from '../destinations/components/DestinationFAQ';
 import type { HolidayTypeSummary } from '../../lib/types/api';
 
 const PackageDetailPageNew: React.FC = () => {
-  const { slug, destination } = useParams<{ slug: string; destination?: string }>();
+  const { slug } = useParams<{ slug: string; destination?: string }>();
+  const location = useLocation();
+  const navigate = useNavigate();
   const [showBookingForm, setShowBookingForm] = useState(false);
   const [showInquiryForm, setShowInquiryForm] = useState(false);
   const [showBrochureModal, setShowBrochureModal] = useState(false);
@@ -26,6 +35,14 @@ const PackageDetailPageNew: React.FC = () => {
 
   // Fetch comprehensive package details
   const { data: packageDetail, isLoading, error, refetch } = useComprehensivePackageBySlug(slug!);
+
+  useEffect(() => {
+    if (!packageDetail?.slug) return;
+    const canonical = getPackageUrl(packageDetail);
+    if (location.pathname !== canonical) {
+      navigate(`${canonical}${location.search}${location.hash}`, { replace: true });
+    }
+  }, [packageDetail, location.pathname, location.search, location.hash, navigate]);
   const { data: fetchedPriceCharts } = useEntityPriceCharts('package', packageDetail?.id || 0);
   const activePriceCharts = (packageDetail?.price_charts && packageDetail.price_charts.length > 0)
     ? packageDetail.price_charts
@@ -160,10 +177,8 @@ const PackageDetailPageNew: React.FC = () => {
     );
   }
 
-  const destinationSlug = packageDetail.country?.slug || destination;
-  const canonicalPackagePath = destinationSlug
-    ? `/packages/${destinationSlug}/${packageDetail.slug}/`
-    : `/packages/${packageDetail.slug}/`;
+  const countrySlug = resolveCountrySlug(packageDetail.country);
+  const canonicalPackagePath = getPackageUrl(packageDetail);
 
   const rawDescription = packageDetail.summary ||
     packageDetail.description?.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim() ||
@@ -216,12 +231,20 @@ const PackageDetailPageNew: React.FC = () => {
     faqs: packageFaqs,
     dateModified: packageDetail.updated_at,
     datePublished: packageDetail.created_at,
-    breadcrumbs: [
-      { name: 'Home', url: '/' },
-      { name: 'Packages', url: '/packages/' },
-      { name: packageDetail.country.name, url: `/destinations/${packageDetail.country.slug}/` },
-      { name: packageDetail.name, url: canonicalPackagePath },
-    ],
+    breadcrumbs:
+      countrySlug && packageDetail.country?.name
+        ? [
+            { name: 'Home', url: '/' },
+            { name: 'Destinations', url: '/destinations/' },
+            { name: packageDetail.country.name, url: getDestinationUrl(countrySlug) },
+            { name: 'Tour Packages', url: getDestinationCategoryUrl(countrySlug, 'packages') },
+            { name: packageDetail.name, url: canonicalPackagePath },
+          ]
+        : [
+            { name: 'Home', url: '/' },
+            { name: 'Tour Packages', url: '/packages/' },
+            { name: packageDetail.name, url: canonicalPackagePath },
+          ],
   });
 
   const formattedUpdatedAt = packageDetail.updated_at
@@ -264,11 +287,19 @@ const PackageDetailPageNew: React.FC = () => {
           <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-4 md:py-6">
             <div className="mb-4">
               <Breadcrumb
-                items={[
-                  { label: 'Packages', path: '/packages/' },
-                  { label: packageDetail.country.name, path: `/destinations/${packageDetail.country.slug}/` },
-                  { label: packageDetail.name }
-                ]}
+                items={
+                  countrySlug && packageDetail.country?.name
+                    ? [
+                        { label: 'Destinations', path: '/destinations/' },
+                        { label: packageDetail.country.name, path: getDestinationUrl(countrySlug) },
+                        { label: 'Tour Packages', path: getDestinationCategoryUrl(countrySlug, 'packages') },
+                        { label: packageDetail.name },
+                      ]
+                    : [
+                        { label: 'Tour Packages', path: '/packages/' },
+                        { label: packageDetail.name },
+                      ]
+                }
                 variant="light"
               />
             </div>
@@ -284,13 +315,14 @@ const PackageDetailPageNew: React.FC = () => {
                 {packageDetail.holiday_types && packageDetail.holiday_types.length > 0 && (
                   <>
                     {packageDetail.holiday_types.map((type: HolidayTypeSummary) => (
-                      <span
+                      <Link
                         key={type.id}
-                        className="inline-flex items-center px-3 py-1.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800 border border-gray-200"
+                        to={getHolidayTypeUrl(type)}
+                        className="inline-flex items-center px-3 py-1.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800 border border-gray-200 hover:bg-gray-200 transition-colors"
                       >
                         {type.icon && <i className={`fas fa-${type.icon} mr-2`} />}
                         {type.name}
-                      </span>
+                      </Link>
                     ))}
                   </>
                 )}
@@ -334,7 +366,7 @@ const PackageDetailPageNew: React.FC = () => {
               {/* Itinerary Section */}
               {packageDetail.itinerary_items && packageDetail.itinerary_items.length > 0 && (
                 <div className="mb-4 md:mb-5">
-                  <ItinerarySection itineraryItems={packageDetail.itinerary_items} />
+                  <ItinerarySection itineraryItems={packageDetail.itinerary_items} countrySlug={countrySlug} />
                 </div>
               )}
 
@@ -351,14 +383,14 @@ const PackageDetailPageNew: React.FC = () => {
               {/* Hotels Section */}
               {packageDetail.hotels && packageDetail.hotels.length > 0 && (
                 <div className="mb-4 md:mb-5">
-                  <HotelsSection hotels={packageDetail.hotels} />
+                  <HotelsSection hotels={packageDetail.hotels} countrySlug={countrySlug} />
                 </div>
               )}
 
               {/* Attractions Section */}
               {packageDetail.attractions && packageDetail.attractions.length > 0 && (
                 <div className="mb-4 md:mb-5">
-                  <AttractionsSection attractions={packageDetail.attractions} />
+                  <AttractionsSection attractions={packageDetail.attractions} countrySlug={countrySlug} />
                 </div>
               )}
 

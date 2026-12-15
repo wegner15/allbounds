@@ -1,5 +1,6 @@
 import React from 'react';
 import { useParams, Link } from 'react-router-dom';
+import { getGroupTripUrl, getPackageUrl } from '../../lib/urls';
 import { useQuery } from '@tanstack/react-query';
 import SeoHead from '../../components/seo/SeoHead';
 import { buildCollectionPageGraph } from '../../lib/schema-builders';
@@ -309,7 +310,7 @@ const RegionDetailPage: React.FC = () => {
                     {packages.map(pkg => (
                       <Link
                         key={pkg.id}
-                        to={pkg.country?.slug ? `/packages/${pkg.country.slug}/${pkg.slug}/` : `/packages/${pkg.slug}/`}
+                        to={getPackageUrl(pkg)}
                         className="group block"
                       >
                         <div className="border rounded-lg overflow-hidden hover:shadow-md transition-shadow">
@@ -366,7 +367,7 @@ const RegionDetailPage: React.FC = () => {
                     {groupTrips.map(trip => (
                       <Link
                         key={trip.id}
-                        to={`/group-trips/${trip.slug}/`}
+                        to={getGroupTripUrl(trip)}
                         className="group block"
                       >
                         <div className="border rounded-lg overflow-hidden hover:shadow-md transition-shadow">

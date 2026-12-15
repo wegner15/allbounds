@@ -1,11 +1,20 @@
 import React, { useMemo, useEffect } from 'react';
-import { useParams, Link, useLocation } from 'react-router-dom';
+import { useParams, Link, useLocation, useNavigate } from 'react-router-dom';
 import { MapPin, Clock, DollarSign, ChevronLeft, ChevronRight } from 'lucide-react';
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import L from 'leaflet';
 import DOMPurify from 'dompurify';
 import SeoHead from '../../components/seo/SeoHead';
 import { buildAttractionGraph } from '../../lib/schema-builders';
+import {
+  getAttractionUrl,
+  getDestinationCategoryUrl,
+  getDestinationUrl,
+  getGroupTripUrl,
+  getHotelUrl,
+  getPackageUrl,
+  resolveCountrySlug,
+} from '../../lib/urls';
 import { useAttractionTrips } from '../../hooks/useAttractionTrips';
 import { RichTextDisplay } from '../../components/ui/RichTextDisplay';
 import Button from '../../components/ui/Button';
@@ -40,8 +49,9 @@ const AttractionDetailPage: React.FC = () => {
     fixLeafletDefaultIcon();
   }, []);
 
-  const { slug, destination } = useParams<{ slug: string; destination?: string }>();
+  const { slug } = useParams<{ slug: string; destination?: string }>();
   const location = useLocation();
+  const navigate = useNavigate();
   const { data: attractionData, isLoading, error } = useAttractionTrips(slug || '');
   const {
     attraction,
@@ -52,6 +62,14 @@ const AttractionDetailPage: React.FC = () => {
     total_packages = 0,
     total_group_trips = 0
   } = attractionData || {};
+
+  useEffect(() => {
+    if (!attraction?.slug) return;
+    const canonical = getAttractionUrl(attraction);
+    if (location.pathname !== canonical) {
+      navigate(`${canonical}${location.search}${location.hash}`, { replace: true });
+    }
+  }, [attraction, location.pathname, location.search, location.hash, navigate]);
 
   // Get all available images for the gallery (memoized to avoid recalculation)
   const getAllImages = useMemo(() => {
@@ -112,8 +130,10 @@ const AttractionDetailPage: React.FC = () => {
     );
   }
 
-  const destinationSlug = destination || attraction?.country?.slug;
-  const canonicalAttractionPath = `/attractions/${slug}/`;
+  const countrySlug = resolveCountrySlug(attraction?.country);
+  const canonicalAttractionPath = attraction?.slug
+    ? getAttractionUrl(attraction)
+    : getAttractionUrl(slug || '', countrySlug);
 
   const rawAttractionDesc = attraction?.summary ||
     attraction?.description?.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim() ||
@@ -147,14 +167,20 @@ const AttractionDetailPage: React.FC = () => {
     openingHours: (attraction as any)?.opening_hours,
     price: attraction?.price,
     dateModified: attractionUpdatedAt,
-    breadcrumbs: [
-      { name: 'Home', url: '/' },
-      { name: 'Attractions', url: '/attractions/' },
-      ...(destinationSlug
-        ? [{ name: attraction?.country?.name || destinationSlug, url: `/destinations/${destinationSlug}/` }]
-        : []),
-      { name: attraction?.name?.trim() || 'Attraction', url: canonicalAttractionPath },
-    ],
+    breadcrumbs:
+      countrySlug && attraction?.country?.name
+        ? [
+            { name: 'Home', url: '/' },
+            { name: 'Destinations', url: '/destinations/' },
+            { name: attraction.country.name, url: getDestinationUrl(countrySlug) },
+            { name: 'Attractions', url: getDestinationCategoryUrl(countrySlug, 'attractions') },
+            { name: attraction?.name?.trim() || 'Attraction', url: canonicalAttractionPath },
+          ]
+        : [
+            { name: 'Home', url: '/' },
+            { name: 'Attractions', url: '/attractions/' },
+            { name: attraction?.name?.trim() || 'Attraction', url: canonicalAttractionPath },
+          ],
   });
 
   return (
@@ -177,12 +203,19 @@ const AttractionDetailPage: React.FC = () => {
       <div className="bg-white border-b border-gray-100">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <Breadcrumb
-            items={[
-              { label: 'Destinations', path: '/destinations/' },
-              { label: attraction?.country?.name || 'Country', path: `/destinations/${attraction?.country?.slug}/` },
-              { label: `${attraction?.country?.name || ''} Attractions`, path: `/destinations/${attraction?.country?.slug}/attractions/` },
-              { label: attraction?.name || 'Attraction' },
-            ]}
+            items={
+              countrySlug && attraction?.country?.name
+                ? [
+                    { label: 'Destinations', path: '/destinations/' },
+                    { label: attraction.country.name, path: getDestinationUrl(countrySlug) },
+                    { label: 'Attractions', path: getDestinationCategoryUrl(countrySlug, 'attractions') },
+                    { label: attraction?.name || 'Attraction' },
+                  ]
+                : [
+                    { label: 'Attractions', path: '/attractions/' },
+                    { label: attraction?.name || 'Attraction' },
+                  ]
+            }
           />
         </div>
       </div>
@@ -290,7 +323,7 @@ const AttractionDetailPage: React.FC = () => {
                 >
                   {packages?.map(pkg => (
                     <div key={pkg?.id} className="flex-shrink-0 w-80 bg-white rounded-lg shadow-md overflow-hidden hover:shadow-lg transition-shadow">
-                      <Link to={`/packages/${pkg?.country?.slug || destinationSlug || 'unknown'}/${pkg?.slug}/`}>
+                      <Link to={getPackageUrl(pkg, attraction?.country)}>
                         <img
                           src={getImageUrlWithFallback(pkg?.cover_image, IMAGE_VARIANTS.MEDIUM)}
                           alt={pkg?.name}
@@ -310,7 +343,7 @@ const AttractionDetailPage: React.FC = () => {
                           </span>
                         </div>
 
-                        <Link to={`/packages/${pkg?.country?.slug || destinationSlug || 'unknown'}/${pkg?.slug}/`} className="block">
+                        <Link to={getPackageUrl(pkg, attraction?.country)} className="block">
                           <h3 className="text-lg font-medium text-charcoal hover:text-hover transition-colors mb-2">
                             {pkg?.name}
                           </h3>
@@ -373,7 +406,7 @@ const AttractionDetailPage: React.FC = () => {
                   {group_trips?.map((trip) => {
                     return (
                       <div key={trip.id} className="flex-shrink-0 w-80 bg-white rounded-lg shadow-md overflow-hidden hover:shadow-lg transition-shadow">
-                        <Link to={`/group-trips/${trip.slug}/`}>
+                        <Link to={getGroupTripUrl(trip)}>
                           <img
                             src={getImageUrlWithFallback(trip.cover_image, IMAGE_VARIANTS.MEDIUM, '/group_trips.jpeg')}
                             alt={trip.name}
@@ -395,7 +428,7 @@ const AttractionDetailPage: React.FC = () => {
                             )}
                           </div>
 
-                          <Link to={`/group-trips/${trip?.slug}/`} className="block">
+                          <Link to={getGroupTripUrl(trip)} className="block">
                             <h3 className="text-lg font-semibold text-charcoal hover:text-hover transition-colors mb-2">
                               {trip?.name}
                             </h3>
@@ -437,7 +470,7 @@ const AttractionDetailPage: React.FC = () => {
 
                           {/* Action Button */}
                           <div className="mt-4 pt-3 border-t border-gray-100">
-                            <Link to={`/group-trips/${trip.slug}/`}>
+                            <Link to={getGroupTripUrl(trip)}>
                               <Button variant="primary" size="sm" className="w-full">
                                 View Details & Book
                               </Button>
@@ -466,7 +499,7 @@ const AttractionDetailPage: React.FC = () => {
                   {hotels.map((hotel) => (
                     <Link
                       key={hotel.id}
-                      to={`/hotels/${hotel.slug}/`}
+                      to={getHotelUrl(hotel, attraction?.country)}
                       className="group block bg-white border border-gray-200 rounded-xl overflow-hidden hover:shadow-md transition-all duration-300"
                     >
                       {/* Hotel image */}

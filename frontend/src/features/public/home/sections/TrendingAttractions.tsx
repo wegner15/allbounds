@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useTrendingAttractions } from '../../hooks/useTrendingAttractions';
 import { useCountriesWithAttractions } from '../../hooks/useRecommendedHotels';
 import { getImageUrlWithFallback, IMAGE_VARIANTS } from '../../../../utils/imageUtils';
+import { getAttractionUrl } from '../../../../lib/urls';
 
 const TrendingAttractions: React.FC = () => {
   const { data: availableCountries, isLoading: countriesLoading } = useCountriesWithAttractions(true);
@@ -99,7 +100,7 @@ const TrendingAttractions: React.FC = () => {
             ) : attractions?.slice(0, 8).map(attraction => (
               <Link
                 key={attraction.id}
-                to={`/attractions/${attraction.slug}/`}
+                to={getAttractionUrl(attraction, availableCountries?.find((c) => c.name === activeTab)?.slug)}
                 className="bg-white rounded-lg overflow-hidden border border-gray-200 hover:shadow-xl transition-shadow duration-300 group block flex-shrink-0 w-80"
               >
                 <img

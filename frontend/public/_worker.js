@@ -277,6 +277,43 @@ function buildInternalHref(path) {
   return normalizeTrailingSlash(clean);
 }
 
+function getPackagePath(pkg, fallbackCountrySlug = null) {
+  const countrySlug = pkg?.country?.slug || fallbackCountrySlug;
+  const slug = pkg?.slug;
+  if (!slug) return '/packages/';
+  return countrySlug ? `/destinations/${countrySlug}/packages/${slug}/` : `/packages/${slug}/`;
+}
+
+function getHotelPath(hotel, fallbackCountrySlug = null) {
+  const countrySlug = hotel?.country?.slug || fallbackCountrySlug;
+  const slug = hotel?.slug;
+  if (!slug) return '/hotels/';
+  return countrySlug ? `/destinations/${countrySlug}/hotels/${slug}/` : `/hotels/${slug}/`;
+}
+
+function getAttractionPath(attraction, fallbackCountrySlug = null) {
+  const countrySlug = attraction?.country?.slug || fallbackCountrySlug;
+  const slug = attraction?.slug;
+  if (!slug) return '/attractions/';
+  return countrySlug
+    ? `/destinations/${countrySlug}/attractions/${slug}/`
+    : `/attractions/${slug}/`;
+}
+
+function getActivityPath(activity, fallbackCountrySlug = null) {
+  const primaryCountrySlug =
+    (Array.isArray(activity?.countries)
+      ? activity.countries.find((c) => c && c.slug)?.slug
+      : null) ||
+    activity?.country?.slug ||
+    fallbackCountrySlug;
+  const slug = activity?.slug;
+  if (!slug) return '/activities/';
+  return primaryCountrySlug
+    ? `/destinations/${primaryCountrySlug}/activities/${slug}/`
+    : `/activities/${slug}/`;
+}
+
 function getImageUrl(imageIdOrUrl, variant = 'large') {
   if (!imageIdOrUrl) return DEFAULT_OG_IMAGE;
   const raw = String(imageIdOrUrl).trim();
@@ -769,9 +806,7 @@ async function renderHomepage(apiBaseUrl) {
     .filter((p) => p && p.slug)
     .slice(0, 8)
     .map((p) => {
-      const href = p.country?.slug
-        ? `/packages/${escapeHtml(p.country.slug)}/${escapeHtml(p.slug)}/`
-        : `/packages/${escapeHtml(p.slug)}/`;
+      const href = escapeHtml(getPackagePath(p));
       const meta = [
         p.duration_days ? `${p.duration_days} Days` : null,
         formatCurrency(p.price) ? `From ${formatCurrency(p.price)}` : null,
@@ -828,9 +863,7 @@ async function renderHomepage(apiBaseUrl) {
       '@type': 'ListItem',
       position: idx + 1,
       name: p.name,
-      url: buildAbsoluteUrl(
-        p.country?.slug ? `/packages/${p.country.slug}/${p.slug}/` : `/packages/${p.slug}/`
-      ),
+      url: buildAbsoluteUrl(getPackagePath(p)),
     }));
 
   const graph = buildGraph([
@@ -864,7 +897,7 @@ async function renderHomepage(apiBaseUrl) {
     .filter((p) => p && p.slug)
     .slice(0, 8)
     .map((p) => {
-      const path = p.country?.slug ? `/packages/${p.country.slug}/${p.slug}/` : `/packages/${p.slug}/`;
+      const path = getPackagePath(p);
       const meta = [
         p.duration_days ? `${p.duration_days} Days` : null,
         formatCurrency(p.price) ? `From ${formatCurrency(p.price)}` : null,
@@ -926,18 +959,24 @@ async function renderHomepage(apiBaseUrl) {
   };
 }
 
-async function renderPackageDetail(apiBaseUrl, slug, { redirectIfCountry = false } = {}) {
+async function renderPackageDetail(apiBaseUrl, slug, { requestedPath = null } = {}) {
   const compRes = await fetchApiJson(
     apiBaseUrl,
     `/packages/comprehensive/${encodeURIComponent(slug)}`
   );
 
   if (compRes.status === 404) return { status: 404 };
-  if (redirectIfCountry && compRes.data?.country?.slug) {
-    return {
-      status: 308,
-      redirectTo: `/packages/${compRes.data.country.slug}/${compRes.data.slug || slug}/`,
-    };
+  if (compRes.data) {
+    const compCanonical = getPackagePath({
+      slug: compRes.data.slug || slug,
+      country: compRes.data.country,
+    });
+    if (requestedPath && requestedPath !== compCanonical) {
+      return {
+        status: 301,
+        redirectTo: compCanonical,
+      };
+    }
   }
 
   const basicRes = await fetchApiJson(apiBaseUrl, `/packages/slug/${encodeURIComponent(slug)}`);
@@ -947,10 +986,15 @@ async function renderPackageDetail(apiBaseUrl, slug, { redirectIfCountry = false
     if (basicRes.status === 404) return { status: 404 };
     return { status: 503 };
   }
-  if (redirectIfCountry && pkg.country?.slug) {
+
+  const canonicalPath = getPackagePath({
+    slug: pkg.slug || slug,
+    country: pkg.country,
+  });
+  if (requestedPath && requestedPath !== canonicalPath) {
     return {
-      status: 308,
-      redirectTo: `/packages/${pkg.country.slug}/${pkg.slug || slug}/`,
+      status: 301,
+      redirectTo: canonicalPath,
     };
   }
 
@@ -961,10 +1005,6 @@ async function renderPackageDetail(apiBaseUrl, slug, { redirectIfCountry = false
       ? basicRes.data.faqs
       : [];
 
-  const countrySlug = pkg.country?.slug;
-  const canonicalPath = countrySlug
-    ? `/packages/${countrySlug}/${pkg.slug}/`
-    : `/packages/${pkg.slug}/`;
   const canonicalUrl = buildAbsoluteUrl(canonicalPath);
   const title = `${pkg.name} | ${SITE_NAME}`;
   const description =
@@ -980,12 +1020,19 @@ async function renderPackageDetail(apiBaseUrl, slug, { redirectIfCountry = false
   const lowPrice = allPrices.length > 0 ? Math.min(...allPrices) : null;
   const highPrice = allPrices.length > 0 ? Math.max(...allPrices) : null;
 
-  const breadcrumbs = [
-    { name: 'Home', url: '/' },
-    { name: 'Tour Packages', url: '/packages/' },
-    ...(pkg.country ? [{ name: pkg.country.name, url: `/destinations/${pkg.country.slug}/` }] : []),
-    { name: pkg.name, url: canonicalPath },
-  ];
+  const breadcrumbs = pkg.country?.slug
+    ? [
+        { name: 'Home', url: '/' },
+        { name: 'Destinations', url: '/destinations/' },
+        { name: pkg.country.name, url: `/destinations/${pkg.country.slug}/` },
+        { name: 'Tour Packages', url: `/destinations/${pkg.country.slug}/packages/` },
+        { name: pkg.name, url: canonicalPath },
+      ]
+    : [
+        { name: 'Home', url: '/' },
+        { name: 'Tour Packages', url: '/packages/' },
+        { name: pkg.name, url: canonicalPath },
+      ];
 
   // Fact box
   const factBox = renderFactBox([
@@ -1037,7 +1084,10 @@ async function renderPackageDetail(apiBaseUrl, slug, { redirectIfCountry = false
         const hotels = Array.isArray(day.hotels)
           ? day.hotels
               .filter((h) => h && h.slug)
-              .map((h) => `<a href="/hotels/${escapeHtml(h.slug)}/">${escapeHtml(h.name)}</a>`)
+              .map(
+                (h) =>
+                  `<a href="${escapeHtml(getHotelPath(h, pkg.country?.slug))}">${escapeHtml(h.name)}</a>`
+              )
               .join(', ')
           : '';
         return `<li>
@@ -1099,7 +1149,7 @@ async function renderPackageDetail(apiBaseUrl, slug, { redirectIfCountry = false
           .filter((h) => h && h.slug)
           .map(
             (h) =>
-              `<li><a href="/hotels/${escapeHtml(h.slug)}/">${escapeHtml(h.name)}</a>${h.city ? ` (${escapeHtml(h.city)})` : ''}</li>`
+              `<li><a href="${escapeHtml(getHotelPath(h, pkg.country?.slug))}">${escapeHtml(h.name)}</a>${h.city ? ` (${escapeHtml(h.city)})` : ''}</li>`
           )
           .join('')}</ul></section>`
       : '';
@@ -1110,7 +1160,7 @@ async function renderPackageDetail(apiBaseUrl, slug, { redirectIfCountry = false
           .filter((a) => a && a.slug)
           .map(
             (a) =>
-              `<li><a href="/attractions/${escapeHtml(a.slug)}/">${escapeHtml(a.name)}</a></li>`
+              `<li><a href="${escapeHtml(getAttractionPath(a, pkg.country?.slug))}">${escapeHtml(a.name)}</a></li>`
           )
           .join('')}</ul></section>`
       : '';
@@ -1267,7 +1317,7 @@ async function renderPackageDetail(apiBaseUrl, slug, { redirectIfCountry = false
       const dayHotels = Array.isArray(day.hotels)
         ? day.hotels
             .filter((h) => h && h.slug)
-            .map((h) => mdLink(h.name, `/hotels/${h.slug}/`))
+            .map((h) => mdLink(h.name, getHotelPath(h, pkg.country?.slug)))
             .join(', ')
         : '';
       const lines = [`## Day ${dayNum}: ${day.title}`];
@@ -1307,7 +1357,10 @@ async function renderPackageDetail(apiBaseUrl, slug, { redirectIfCountry = false
       ? `## Featured Lodges & Hotels\n\n${mdBullets(
           pkg.hotels
             .filter((h) => h && h.slug)
-            .map((h) => `${mdLink(h.name, `/hotels/${h.slug}/`)}${h.city ? ` (${h.city})` : ''}`)
+            .map(
+              (h) =>
+                `${mdLink(h.name, getHotelPath(h, pkg.country?.slug))}${h.city ? ` (${h.city})` : ''}`
+            )
         )}`
       : '';
 
@@ -1316,7 +1369,7 @@ async function renderPackageDetail(apiBaseUrl, slug, { redirectIfCountry = false
       ? `## Key Attractions Visited\n\n${mdBullets(
           pkg.attractions
             .filter((a) => a && a.slug)
-            .map((a) => mdLink(a.name, `/attractions/${a.slug}/`))
+            .map((a) => mdLink(a.name, getAttractionPath(a, pkg.country?.slug)))
         )}`
       : '';
 
@@ -1515,13 +1568,20 @@ async function renderGroupTripDetail(apiBaseUrl, slug) {
   };
 }
 
-async function renderHotelDetail(apiBaseUrl, slug) {
+async function renderHotelDetail(apiBaseUrl, slug, { requestedPath = null } = {}) {
   const res = await fetchApiJson(apiBaseUrl, `/hotels/details/${encodeURIComponent(slug)}`);
   if (res.status === 404) return { status: 404 };
   const hotel = res.data;
   if (!hotel) return { status: 503 };
 
-  const canonicalPath = `/hotels/${hotel.slug}/`;
+  const canonicalPath = getHotelPath({ slug: hotel.slug || slug, country: hotel.country });
+  if (requestedPath && requestedPath !== canonicalPath) {
+    return {
+      status: 301,
+      redirectTo: canonicalPath,
+    };
+  }
+
   const canonicalUrl = buildAbsoluteUrl(canonicalPath);
   const name = String(hotel.name || '').trim();
   const title = `${name} | ${SITE_NAME}`;
@@ -1530,14 +1590,19 @@ async function renderHotelDetail(apiBaseUrl, slug) {
     `Book your luxury stay at ${name} with ${SITE_NAME}.`;
   const image = getImageUrl(hotel.cover_image || hotel.image_url || hotel.image_id);
 
-  const breadcrumbs = [
-    { name: 'Home', url: '/' },
-    { name: 'Hotels & Lodges', url: '/hotels/' },
-    ...(hotel.country
-      ? [{ name: hotel.country.name, url: `/destinations/${hotel.country.slug}/` }]
-      : []),
-    { name, url: canonicalPath },
-  ];
+  const breadcrumbs = hotel.country?.slug
+    ? [
+        { name: 'Home', url: '/' },
+        { name: 'Destinations', url: '/destinations/' },
+        { name: hotel.country.name, url: `/destinations/${hotel.country.slug}/` },
+        { name: 'Hotels', url: `/destinations/${hotel.country.slug}/hotels/` },
+        { name, url: canonicalPath },
+      ]
+    : [
+        { name: 'Home', url: '/' },
+        { name: 'Hotels', url: '/hotels/' },
+        { name, url: canonicalPath },
+      ];
 
   const factBox = renderFactBox([
     hotel.country
@@ -1709,7 +1774,7 @@ async function renderCountryDetail(apiBaseUrl, slug, category = null) {
     if (category === 'packages') {
       items = (country.packages || []).map((p) => ({
         name: p.name,
-        url: `/packages/${country.slug}/${p.slug}/`,
+        url: getPackagePath(p, country.slug),
         summary: p.description,
       }));
     } else if (category === 'group-trips') {
@@ -1721,19 +1786,19 @@ async function renderCountryDetail(apiBaseUrl, slug, category = null) {
     } else if (category === 'hotels' || category === 'hotel-packages') {
       items = (country.hotels || []).map((h) => ({
         name: h.name,
-        url: `/hotels/${h.slug}/`,
+        url: getHotelPath(h, country.slug),
         summary: h.summary || h.description,
       }));
     } else if (category === 'attractions') {
       items = (country.attractions || []).map((a) => ({
         name: a.name,
-        url: `/attractions/${a.slug}/`,
+        url: getAttractionPath(a, country.slug),
         summary: a.summary || a.description,
       }));
     } else if (category === 'activities') {
       items = (country.activities || []).map((a) => ({
         name: a.name,
-        url: `/activities/${a.slug}/`,
+        url: getActivityPath(a, country.slug),
         summary: a.summary || a.description,
       }));
     }
@@ -1880,11 +1945,11 @@ async function renderCountryDetail(apiBaseUrl, slug, category = null) {
       ${highlights.length > 0 ? `<section><h2>Destination Highlights</h2><ul>${highlights.map((h) => `<li>${escapeHtml(h)}</li>`).join('')}</ul></section>` : ''}
       ${country.description ? `<section><h2>About ${escapeHtml(country.name)}</h2><div>${sanitizeHtml(country.description)}</div></section>` : ''}
       ${visitNotesHtml}
-      ${packages.length > 0 ? `<section><h2>Top ${escapeHtml(country.name)} Tour Packages</h2><ul>${packages.slice(0, 12).map((p) => `<li><a href="/packages/${escapeHtml(country.slug)}/${escapeHtml(p.slug)}/">${escapeHtml(p.name)}</a>${p.duration_days ? ` (${p.duration_days} Days)` : ''}${formatCurrency(p.price) ? ` — From ${escapeHtml(formatCurrency(p.price))}` : ''}</li>`).join('')}</ul></section>` : ''}
+      ${packages.length > 0 ? `<section><h2>Top ${escapeHtml(country.name)} Tour Packages</h2><ul>${packages.slice(0, 12).map((p) => `<li><a href="${escapeHtml(getPackagePath(p, country.slug))}">${escapeHtml(p.name)}</a>${p.duration_days ? ` (${p.duration_days} Days)` : ''}${formatCurrency(p.price) ? ` — From ${escapeHtml(formatCurrency(p.price))}` : ''}</li>`).join('')}</ul></section>` : ''}
       ${groupTrips.length > 0 ? `<section><h2>${escapeHtml(country.name)} Group Trips</h2><ul>${groupTrips.slice(0, 8).map((g) => `<li><a href="/group-trips/${escapeHtml(g.slug)}/">${escapeHtml(g.name)}</a></li>`).join('')}</ul></section>` : ''}
-      ${attractions.length > 0 ? `<section><h2>Top Attractions in ${escapeHtml(country.name)}</h2><ul>${attractions.slice(0, 12).map((a) => `<li><a href="/attractions/${escapeHtml(a.slug)}/">${escapeHtml(a.name)}</a></li>`).join('')}</ul></section>` : ''}
-      ${hotels.length > 0 ? `<section><h2>Luxury Lodges &amp; Hotels in ${escapeHtml(country.name)}</h2><ul>${hotels.slice(0, 12).map((h) => `<li><a href="/hotels/${escapeHtml(h.slug)}/">${escapeHtml(h.name)}</a></li>`).join('')}</ul></section>` : ''}
-      ${activities.length > 0 ? `<section><h2>Activities in ${escapeHtml(country.name)}</h2><ul>${activities.slice(0, 12).map((a) => `<li><a href="/activities/${escapeHtml(a.slug)}/">${escapeHtml(a.name)}</a></li>`).join('')}</ul></section>` : ''}
+      ${attractions.length > 0 ? `<section><h2>Top Attractions in ${escapeHtml(country.name)}</h2><ul>${attractions.slice(0, 12).map((a) => `<li><a href="${escapeHtml(getAttractionPath(a, country.slug))}">${escapeHtml(a.name)}</a></li>`).join('')}</ul></section>` : ''}
+      ${hotels.length > 0 ? `<section><h2>Luxury Lodges &amp; Hotels in ${escapeHtml(country.name)}</h2><ul>${hotels.slice(0, 12).map((h) => `<li><a href="${escapeHtml(getHotelPath(h, country.slug))}">${escapeHtml(h.name)}</a></li>`).join('')}</ul></section>` : ''}
+      ${activities.length > 0 ? `<section><h2>Activities in ${escapeHtml(country.name)}</h2><ul>${activities.slice(0, 12).map((a) => `<li><a href="${escapeHtml(getActivityPath(a, country.slug))}">${escapeHtml(a.name)}</a></li>`).join('')}</ul></section>` : ''}
       ${categoryNavHtml}
       ${renderFaqsHtml(faqs)}
     </article>
@@ -1909,7 +1974,7 @@ async function renderCountryDetail(apiBaseUrl, slug, category = null) {
     destNode.includesAttraction = attractions.slice(0, 15).map((a) => ({
       '@type': 'TouristAttraction',
       name: a.name,
-      url: buildAbsoluteUrl(`/attractions/${a.slug}/`),
+      url: buildAbsoluteUrl(getAttractionPath(a, country.slug)),
     }));
   }
 
@@ -1937,7 +2002,7 @@ async function renderCountryDetail(apiBaseUrl, slug, category = null) {
       ? `## Top ${country.name} Tour Packages\n\n${mdBullets(
           packages.slice(0, 12).map(
             (p) =>
-              `${mdLink(p.name, `/packages/${country.slug}/${p.slug}/`)}${p.duration_days ? ` (${p.duration_days} Days)` : ''}${formatCurrency(p.price) ? ` — From ${formatCurrency(p.price)}` : ''}`
+              `${mdLink(p.name, getPackagePath(p, country.slug))}${p.duration_days ? ` (${p.duration_days} Days)` : ''}${formatCurrency(p.price) ? ` — From ${formatCurrency(p.price)}` : ''}`
           )
         )}`
       : '',
@@ -1948,17 +2013,17 @@ async function renderCountryDetail(apiBaseUrl, slug, category = null) {
       : '',
     attractions.length > 0
       ? `## Top Attractions in ${country.name}\n\n${mdBullets(
-          attractions.slice(0, 12).map((a) => mdLink(a.name, `/attractions/${a.slug}/`))
+          attractions.slice(0, 12).map((a) => mdLink(a.name, getAttractionPath(a, country.slug)))
         )}`
       : '',
     hotels.length > 0
       ? `## Luxury Lodges & Hotels in ${country.name}\n\n${mdBullets(
-          hotels.slice(0, 12).map((h) => mdLink(h.name, `/hotels/${h.slug}/`))
+          hotels.slice(0, 12).map((h) => mdLink(h.name, getHotelPath(h, country.slug)))
         )}`
       : '',
     activities.length > 0
       ? `## Activities in ${country.name}\n\n${mdBullets(
-          activities.slice(0, 12).map((a) => mdLink(a.name, `/activities/${a.slug}/`))
+          activities.slice(0, 12).map((a) => mdLink(a.name, getActivityPath(a, country.slug)))
         )}`
       : '',
     `## Explore ${country.name}\n\n${mdBullets(
@@ -1986,13 +2051,20 @@ async function renderCountryDetail(apiBaseUrl, slug, category = null) {
   };
 }
 
-async function renderAttractionDetail(apiBaseUrl, slug) {
+async function renderAttractionDetail(apiBaseUrl, slug, { requestedPath = null } = {}) {
   const res = await fetchApiJson(apiBaseUrl, `/attractions/slug/${encodeURIComponent(slug)}`);
   if (res.status === 404) return { status: 404 };
   const attr = res.data;
   if (!attr) return { status: 503 };
 
-  const canonicalPath = `/attractions/${attr.slug}/`;
+  const canonicalPath = getAttractionPath({ slug: attr.slug || slug, country: attr.country });
+  if (requestedPath && requestedPath !== canonicalPath) {
+    return {
+      status: 301,
+      redirectTo: canonicalPath,
+    };
+  }
+
   const canonicalUrl = buildAbsoluteUrl(canonicalPath);
   const name = String(attr.name || '').trim();
   const title = `${name} | ${SITE_NAME}`;
@@ -2001,14 +2073,19 @@ async function renderAttractionDetail(apiBaseUrl, slug) {
     `Discover ${name} and plan your visit with ${SITE_NAME}.`;
   const image = getImageUrl(attr.cover_image || attr.image_id);
 
-  const breadcrumbs = [
-    { name: 'Home', url: '/' },
-    { name: 'Attractions', url: '/attractions/' },
-    ...(attr.country
-      ? [{ name: attr.country.name, url: `/destinations/${attr.country.slug}/` }]
-      : []),
-    { name, url: canonicalPath },
-  ];
+  const breadcrumbs = attr.country?.slug
+    ? [
+        { name: 'Home', url: '/' },
+        { name: 'Destinations', url: '/destinations/' },
+        { name: attr.country.name, url: `/destinations/${attr.country.slug}/` },
+        { name: 'Attractions', url: `/destinations/${attr.country.slug}/attractions/` },
+        { name, url: canonicalPath },
+      ]
+    : [
+        { name: 'Home', url: '/' },
+        { name: 'Attractions', url: '/attractions/' },
+        { name, url: canonicalPath },
+      ];
 
   const factBox = renderFactBox([
     attr.country
@@ -2029,7 +2106,8 @@ async function renderAttractionDetail(apiBaseUrl, slug) {
       ? `<section><h2>Activities at ${escapeHtml(name)}</h2><ul>${attr.activities
           .filter((a) => a && a.slug)
           .map(
-            (a) => `<li><a href="/activities/${escapeHtml(a.slug)}/">${escapeHtml(a.name)}</a></li>`
+            (a) =>
+              `<li><a href="${escapeHtml(getActivityPath(a, attr.country?.slug))}">${escapeHtml(a.name)}</a></li>`
           )
           .join('')}</ul></section>`
       : '';
@@ -2038,7 +2116,10 @@ async function renderAttractionDetail(apiBaseUrl, slug) {
     Array.isArray(attr.hotels) && attr.hotels.length > 0
       ? `<section><h2>Nearby Lodges &amp; Hotels</h2><ul>${attr.hotels
           .filter((h) => h && h.slug)
-          .map((h) => `<li><a href="/hotels/${escapeHtml(h.slug)}/">${escapeHtml(h.name)}</a></li>`)
+          .map(
+            (h) =>
+              `<li><a href="${escapeHtml(getHotelPath(h, attr.country?.slug))}">${escapeHtml(h.name)}</a></li>`
+          )
           .join('')}</ul></section>`
       : '';
 
@@ -2099,14 +2180,14 @@ async function renderAttractionDetail(apiBaseUrl, slug) {
       ? `## Activities at ${name}\n\n${mdBullets(
           attr.activities
             .filter((a) => a && a.slug)
-            .map((a) => mdLink(a.name, `/activities/${a.slug}/`))
+            .map((a) => mdLink(a.name, getActivityPath(a, attr.country?.slug)))
         )}`
       : '',
     Array.isArray(attr.hotels) && attr.hotels.length > 0
       ? `## Nearby Lodges & Hotels\n\n${mdBullets(
           attr.hotels
             .filter((h) => h && h.slug)
-            .map((h) => mdLink(h.name, `/hotels/${h.slug}/`))
+            .map((h) => mdLink(h.name, getHotelPath(h, attr.country?.slug)))
         )}`
       : '',
   ]);
@@ -2124,13 +2205,27 @@ async function renderAttractionDetail(apiBaseUrl, slug) {
   };
 }
 
-async function renderActivityDetail(apiBaseUrl, slug) {
+async function renderActivityDetail(apiBaseUrl, slug, { requestedPath = null } = {}) {
   const res = await fetchApiJson(apiBaseUrl, `/activities/slug/${encodeURIComponent(slug)}`);
   if (res.status === 404) return { status: 404 };
   const act = res.data;
   if (!act) return { status: 503 };
 
-  const canonicalPath = `/activities/${act.slug}/`;
+  const countries = Array.isArray(act.countries) ? act.countries : [];
+  const primaryCountry =
+    countries.find((c) => c && c.slug) || (act.country?.slug ? act.country : null);
+  const canonicalPath = getActivityPath({
+    slug: act.slug || slug,
+    countries,
+    country: act.country,
+  });
+  if (requestedPath && requestedPath !== canonicalPath) {
+    return {
+      status: 301,
+      redirectTo: canonicalPath,
+    };
+  }
+
   const canonicalUrl = buildAbsoluteUrl(canonicalPath);
   const name = String(act.name || '').trim();
   const title = `${name} | ${SITE_NAME}`;
@@ -2141,12 +2236,19 @@ async function renderActivityDetail(apiBaseUrl, slug) {
     act.cover_image?.file_path || act.cover_image?.storage_key || act.image_id
   );
 
-  const countries = Array.isArray(act.countries) ? act.countries : [];
-  const breadcrumbs = [
-    { name: 'Home', url: '/' },
-    { name: 'Activities', url: '/activities/' },
-    { name, url: canonicalPath },
-  ];
+  const breadcrumbs = primaryCountry?.slug
+    ? [
+        { name: 'Home', url: '/' },
+        { name: 'Destinations', url: '/destinations/' },
+        { name: primaryCountry.name, url: `/destinations/${primaryCountry.slug}/` },
+        { name: 'Activities', url: `/destinations/${primaryCountry.slug}/activities/` },
+        { name, url: canonicalPath },
+      ]
+    : [
+        { name: 'Home', url: '/' },
+        { name: 'Activities', url: '/activities/' },
+        { name, url: canonicalPath },
+      ];
 
   const highlights = parseListField(act.highlights);
   const inclusions = parseListField(act.inclusions);
@@ -2243,7 +2345,7 @@ async function renderBlogDetail(apiBaseUrl, slug) {
       ${blog.summary ? `<p><strong>${escapeHtml(cleanText(blog.summary, 0))}</strong></p>` : ''}
       <section>${sanitizeHtml(blog.content || '')}</section>
       ${tags.length > 0 ? `<section><h2>Topics</h2><ul>${tags.map((t) => `<li>${escapeHtml(t)}</li>`).join('')}</ul></section>` : ''}
-      ${relatedPackages.length > 0 ? `<section><h2>Related Tour Packages</h2><ul>${relatedPackages.filter((p) => p && p.slug).map((p) => `<li><a href="${p.country?.slug ? `/packages/${escapeHtml(p.country.slug)}/${escapeHtml(p.slug)}/` : `/packages/${escapeHtml(p.slug)}/`}">${escapeHtml(p.name)}</a></li>`).join('')}</ul></section>` : ''}
+      ${relatedPackages.length > 0 ? `<section><h2>Related Tour Packages</h2><ul>${relatedPackages.filter((p) => p && p.slug).map((p) => `<li><a href="${escapeHtml(getPackagePath(p))}">${escapeHtml(p.name)}</a></li>`).join('')}</ul></section>` : ''}
     </article>
   `);
 
@@ -2280,12 +2382,7 @@ async function renderBlogDetail(apiBaseUrl, slug) {
       ? `## Related Tour Packages\n\n${mdBullets(
           relatedPackages
             .filter((p) => p && p.slug)
-            .map((p) =>
-              mdLink(
-                p.name,
-                p.country?.slug ? `/packages/${p.country.slug}/${p.slug}/` : `/packages/${p.slug}/`
-              )
-            )
+            .map((p) => mdLink(p.name, getPackagePath(p)))
         )}`
       : '',
   ]);
@@ -2627,8 +2724,7 @@ const COLLECTION_HUBS = {
     description:
       'Discover curated safari packages, wildlife tours, and luxury adventures crafted for unforgettable memories.',
     apiEndpoint: '/packages/?limit=50',
-    getItemHref: (p) =>
-      p.country?.slug ? `/packages/${p.country.slug}/${p.slug}/` : `/packages/${p.slug}/`,
+    getItemHref: (p) => getPackagePath(p),
   },
   '/hotels': {
     path: '/hotels/',
@@ -2638,7 +2734,7 @@ const COLLECTION_HUBS = {
     description:
       'Find handpicked luxury safari lodges, boutique hotels, and beachfront resorts across East Africa.',
     apiEndpoint: '/hotels/?limit=50',
-    getItemHref: (h) => `/hotels/${h.slug}/`,
+    getItemHref: (h) => getHotelPath(h),
   },
   '/activities': {
     path: '/activities/',
@@ -2648,7 +2744,7 @@ const COLLECTION_HUBS = {
     description:
       'Explore exciting activities from gorilla trekking and hot air balloon safaris to cultural encounters.',
     apiEndpoint: '/activities/?limit=50',
-    getItemHref: (a) => `/activities/${a.slug}/`,
+    getItemHref: (a) => getActivityPath(a),
   },
   '/attractions': {
     path: '/attractions/',
@@ -2658,7 +2754,7 @@ const COLLECTION_HUBS = {
     description:
       'Discover famous national parks, waterfalls, mountains, and wildlife reserves across Africa.',
     apiEndpoint: '/attractions/?limit=50',
-    getItemHref: (a) => `/attractions/${a.slug}/`,
+    getItemHref: (a) => getAttractionPath(a),
   },
   '/group-trips': {
     path: '/group-trips/',
@@ -2902,7 +2998,7 @@ function injectSsrIntoShell(templateHtml, pageData) {
 /*  Route Dispatcher                                                          */
 /* -------------------------------------------------------------------------- */
 
-async function resolvePublicRoute(path, apiBaseUrl) {
+async function resolvePublicRoute(path, apiBaseUrl, requestedPath = null) {
   // Homepage
   if (path === '/') {
     return renderHomepage(apiBaseUrl);
@@ -2920,12 +3016,15 @@ async function resolvePublicRoute(path, apiBaseUrl) {
 
   let match;
 
-  // Packages: /packages/:destination/:slug (canonical) or /packages/:slug (308-redirect if country exists)
-  if ((match = path.match(/^\/packages\/[^/]+\/([^/]+)$/))) {
-    return renderPackageDetail(apiBaseUrl, match[1]);
-  }
-  if ((match = path.match(/^\/packages\/([^/]+)$/))) {
-    return renderPackageDetail(apiBaseUrl, match[1], { redirectIfCountry: true });
+  // Packages:
+  // Canonical: /destinations/:country/packages/:slug
+  // Legacy / fallback: /packages/:country/:slug, /packages/:slug
+  if (
+    (match = path.match(/^\/destinations\/[^/]+\/packages\/([^/]+)$/)) ||
+    (match = path.match(/^\/packages\/[^/]+\/([^/]+)$/)) ||
+    (match = path.match(/^\/packages\/([^/]+)$/))
+  ) {
+    return renderPackageDetail(apiBaseUrl, match[1], { requestedPath });
   }
 
   // Group Trips: /group-trips/:slug
@@ -2933,19 +3032,37 @@ async function resolvePublicRoute(path, apiBaseUrl) {
     return renderGroupTripDetail(apiBaseUrl, match[1]);
   }
 
-  // Hotels: /hotels/:slug (duplicate nested routes 308-redirect in fetch)
-  if ((match = path.match(/^\/hotels\/([^/]+)$/))) {
-    return renderHotelDetail(apiBaseUrl, match[1]);
+  // Hotels:
+  // Canonical: /destinations/:country/hotels/:slug
+  // Legacy / fallback: /hotels/:country/:slug, /hotels/:slug
+  if (
+    (match = path.match(/^\/destinations\/[^/]+\/hotels\/([^/]+)$/)) ||
+    (match = path.match(/^\/hotels\/[^/]+\/([^/]+)$/)) ||
+    (match = path.match(/^\/hotels\/([^/]+)$/))
+  ) {
+    return renderHotelDetail(apiBaseUrl, match[1], { requestedPath });
   }
 
-  // Attractions: /attractions/:slug (duplicate nested routes 308-redirect in fetch)
-  if ((match = path.match(/^\/attractions\/([^/]+)$/))) {
-    return renderAttractionDetail(apiBaseUrl, match[1]);
+  // Attractions:
+  // Canonical: /destinations/:country/attractions/:slug
+  // Legacy / fallback: /attractions/:country/:slug, /attractions/:slug
+  if (
+    (match = path.match(/^\/destinations\/[^/]+\/attractions\/([^/]+)$/)) ||
+    (match = path.match(/^\/attractions\/[^/]+\/([^/]+)$/)) ||
+    (match = path.match(/^\/attractions\/([^/]+)$/))
+  ) {
+    return renderAttractionDetail(apiBaseUrl, match[1], { requestedPath });
   }
 
-  // Activities: /activities/:slug (duplicate nested routes 308-redirect in fetch)
-  if ((match = path.match(/^\/activities\/([^/]+)$/))) {
-    return renderActivityDetail(apiBaseUrl, match[1]);
+  // Activities:
+  // Canonical: /destinations/:country/activities/:slug
+  // Legacy / fallback: /activities/:country/:slug, /activities/:slug
+  if (
+    (match = path.match(/^\/destinations\/[^/]+\/activities\/([^/]+)$/)) ||
+    (match = path.match(/^\/activities\/[^/]+\/([^/]+)$/)) ||
+    (match = path.match(/^\/activities\/([^/]+)$/))
+  ) {
+    return renderActivityDetail(apiBaseUrl, match[1], { requestedPath });
   }
 
   // Blog: /blog/:slug
@@ -2953,7 +3070,7 @@ async function resolvePublicRoute(path, apiBaseUrl) {
     return renderBlogDetail(apiBaseUrl, match[1]);
   }
 
-  // Regions: /regions/:slug (/destinations/regions/:slug 308-redirects in fetch)
+  // Regions: /regions/:slug (/destinations/regions/:slug 301-redirects in fetch)
   if ((match = path.match(/^\/regions\/([^/]+)$/))) {
     return renderRegionDetail(apiBaseUrl, match[1]);
   }
@@ -2973,7 +3090,7 @@ async function resolvePublicRoute(path, apiBaseUrl) {
     return renderCountryDetail(apiBaseUrl, match[1], match[2]);
   }
 
-  // /destinations/:slug (/countries/:slug & /destinations/countries/:slug 308-redirect in fetch)
+  // /destinations/:slug (/countries/:slug & /destinations/countries/:slug 301-redirect in fetch)
   if ((match = path.match(/^\/destinations\/([^/]+)$/))) {
     return renderCountryDetail(apiBaseUrl, match[1], null);
   }
@@ -3019,9 +3136,7 @@ async function renderLlmsTxt(apiBaseUrl) {
   const packageLines =
     packages.length > 0
       ? packages.slice(0, 10).map((p) => {
-          const href = p.country?.slug
-            ? `/packages/${p.country.slug}/${p.slug}/`
-            : `/packages/${p.slug}/`;
+          const href = getPackagePath(p);
           const meta = [
             p.duration_days ? `${p.duration_days} Days` : null,
             formatCurrency(p.price) ? `From ${formatCurrency(p.price)}` : null,
@@ -3261,19 +3376,19 @@ export default {
 
     // 2. Preserve legacy redirects (matching public/_redirects & App.tsx)
     if (path === '/stays') {
-      return Response.redirect(new URL('/hotels/', url.origin).toString(), 308);
+      return Response.redirect(new URL('/hotels/', url.origin).toString(), 301);
     }
     if (path.startsWith('/destinations-old/')) {
-      return Response.redirect(new URL('/destinations/', url.origin).toString(), 308);
+      return Response.redirect(new URL('/destinations/', url.origin).toString(), 301);
     }
     if (path.startsWith('/packages-old/')) {
-      return Response.redirect(new URL('/packages/', url.origin).toString(), 308);
+      return Response.redirect(new URL('/packages/', url.origin).toString(), 301);
     }
     if (path === '/countries') {
-      return Response.redirect(new URL('/destinations/', url.origin).toString(), 308);
+      return Response.redirect(new URL('/destinations/', url.origin).toString(), 301);
     }
 
-    // 2b. Duplicate entity route canonical 308 redirects (matching public/_redirects)
+    // 2b. Duplicate entity route canonical 301 redirects (matching public/_redirects)
     let redirectMatch;
     if (
       (redirectMatch = path.match(/^\/countries\/([^/]+)$/)) ||
@@ -3281,40 +3396,13 @@ export default {
     ) {
       return Response.redirect(
         new URL(`/destinations/${redirectMatch[1]}/`, url.origin).toString(),
-        308
+        301
       );
     }
     if ((redirectMatch = path.match(/^\/destinations\/regions\/([^/]+)$/))) {
       return Response.redirect(
         new URL(`/regions/${redirectMatch[1]}/`, url.origin).toString(),
-        308
-      );
-    }
-    if (
-      (redirectMatch = path.match(/^\/hotels\/[^/]+\/([^/]+)$/)) ||
-      (redirectMatch = path.match(/^\/destinations\/[^/]+\/hotels\/([^/]+)$/))
-    ) {
-      return Response.redirect(
-        new URL(`/hotels/${redirectMatch[1]}/`, url.origin).toString(),
-        308
-      );
-    }
-    if (
-      (redirectMatch = path.match(/^\/attractions\/[^/]+\/([^/]+)$/)) ||
-      (redirectMatch = path.match(/^\/destinations\/[^/]+\/attractions\/([^/]+)$/))
-    ) {
-      return Response.redirect(
-        new URL(`/attractions/${redirectMatch[1]}/`, url.origin).toString(),
-        308
-      );
-    }
-    if (
-      (redirectMatch = path.match(/^\/activities\/[^/]+\/([^/]+)$/)) ||
-      (redirectMatch = path.match(/^\/destinations\/[^/]+\/activities\/([^/]+)$/))
-    ) {
-      return Response.redirect(
-        new URL(`/activities/${redirectMatch[1]}/`, url.origin).toString(),
-        308
+        301
       );
     }
 
@@ -3374,7 +3462,7 @@ export default {
 
     // 5. Resolve public route via FastAPI Edge SSR
     const apiBaseUrl = env?.API_BASE_URL || DEFAULT_API_BASE_URL;
-    const routeResult = await resolvePublicRoute(path, apiBaseUrl);
+    const routeResult = await resolvePublicRoute(path, apiBaseUrl, normalizedCachePath);
 
     // Unknown public route -> try static asset, otherwise return true HTTP 404
     if (routeResult === null) {
@@ -3390,9 +3478,9 @@ export default {
       return serveNotFoundResponse(request, env, { wantsMarkdown });
     }
 
-    // Dynamic canonical redirect (e.g. /packages/:slug -> /packages/:country/:slug/)
-    if (routeResult.status === 308 && routeResult.redirectTo) {
-      return Response.redirect(new URL(routeResult.redirectTo, url.origin).toString(), 308);
+    // Dynamic canonical redirect (e.g. /packages/:slug -> /destinations/:country/packages/:slug/)
+    if (routeResult.status === 301 && routeResult.redirectTo) {
+      return Response.redirect(new URL(routeResult.redirectTo, url.origin).toString(), 301);
     }
 
     // Graceful fallback if FastAPI is temporarily unreachable / timed out (status 503)

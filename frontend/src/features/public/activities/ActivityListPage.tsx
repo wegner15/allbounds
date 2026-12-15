@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import SeoHead from '../../../components/seo/SeoHead';
 import { buildCollectionPageGraph } from '../../../lib/schema-builders';
+import { getActivityUrl } from '../../../lib/urls';
 import { useActivities } from '../../../lib/hooks/useActivities';
 import { getImageUrlWithFallback, IMAGE_VARIANTS } from '../../../utils/imageUtils';
 import { MapPin, Search, Compass, Sparkles } from 'lucide-react';
@@ -119,7 +120,7 @@ const ActivityListPage: React.FC = () => {
           canonicalPath: '/activities/',
           items: filteredActivities.slice(0, 30).map((act) => ({
             name: act.name,
-            url: `/activities/${act.slug}/`,
+            url: getActivityUrl(act),
             description: act.summary || act.description,
             image: act.image_id ? getImageUrlWithFallback(act.image_id, IMAGE_VARIANTS.MEDIUM) : act.image_url || undefined,
           })),
@@ -214,7 +215,7 @@ const ActivityListPage: React.FC = () => {
                 return (
                   <Link
                     key={act.id}
-                    to={`/activities/${act.slug}/`}
+                    to={getActivityUrl(act)}
                     className="group bg-white rounded-2xl overflow-hidden shadow-xs hover:shadow-xl border border-gray-100 transition-all duration-300 flex flex-col"
                   >
                     <div className="relative h-56 overflow-hidden bg-gray-100">

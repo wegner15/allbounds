@@ -3,18 +3,20 @@ import { Link } from 'react-router-dom';
 import OptimizedImage from '../ui/OptimizedImage';
 import { getResponsiveImageSizes } from '../../utils/imageUtils';
 import type { HotelSummary } from '../../lib/types/api';
+import { getHotelUrl } from '../../lib/urls';
 import { MapPin, Star } from 'lucide-react';
 
 interface HotelCardProps {
   hotel: HotelSummary;
+  countrySlug?: string;
 }
 
-const HotelCard: React.FC<HotelCardProps> = ({ hotel }) => {
-  const { name, slug, summary, city, stars, image_id, amenities } = hotel;
+const HotelCard: React.FC<HotelCardProps> = ({ hotel, countrySlug }) => {
+  const { name, summary, city, stars, image_id, amenities } = hotel;
 
   return (
     <Link
-      to={`/hotels/${slug}/`}
+      to={getHotelUrl(hotel, countrySlug)}
       className="group bg-white rounded-xl shadow-md overflow-hidden transition-all duration-300 hover:shadow-2xl hover:-translate-y-2 border border-gray-100 hover:border-primary/30 animate-fade-in"
     >
       {/* Hotel Image with 16:9 aspect ratio */}

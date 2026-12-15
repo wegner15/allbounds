@@ -215,7 +215,7 @@ def create_activity(
     Create new activity.
     """
     activity = activity_service.create_activity(db, activity_in)
-    notify_entity_change(background_tasks, "activity", activity)
+    notify_entity_change(background_tasks, "activity", activity, db=db)
     return activity
 
 @router.put("/{activity_id}", response_model=ActivityResponse)
@@ -235,7 +235,7 @@ def update_activity(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Activity not found")
     was_public = is_entity_public(activity)
     activity = activity_service.update_activity(db, activity_id=activity_id, activity_update=activity_in)
-    notify_entity_change(background_tasks, "activity", activity, force=was_public)
+    notify_entity_change(background_tasks, "activity", activity, db=db, force=was_public)
     return activity
 
 @router.delete("/{activity_id}", response_model=ActivityResponse)

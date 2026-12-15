@@ -8,6 +8,7 @@ import { getCloudflareImageUrl } from '../../../utils/cloudflareImageUtils';
 import { MapPin, Clock, Compass, ArrowRight, User, Award } from 'lucide-react';
 import { SITE_NAME } from '../../../lib/seo-config';
 import { buildBlogPostingGraph } from '../../../lib/schema-builders';
+import { getPackageUrl } from '../../../lib/urls';
 
 interface BlogAuthorMeta {
   name?: string | null;
@@ -400,7 +401,7 @@ const BlogDetailPage: React.FC = () => {
 
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {blog.packages.map((pkg) => {
-              const pkgHref = pkg.country?.slug ? `/packages/${pkg.country.slug}/${pkg.slug}/` : `/packages/${pkg.slug}/`;
+              const pkgHref = getPackageUrl(pkg);
               return (
               <div
                 key={pkg.id}

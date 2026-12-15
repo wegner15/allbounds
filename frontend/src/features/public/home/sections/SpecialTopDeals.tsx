@@ -4,6 +4,7 @@ import { Plane, Hotel, Car, Compass } from 'lucide-react';
 import { useSpecialDeals } from '../../hooks/useSpecialDeals';
 import { getImageUrlWithFallback, IMAGE_VARIANTS } from '../../../../utils/imageUtils';
 import FromPriceDisplay from '../../../../components/ui/FromPriceDisplay';
+import { getPackageUrl } from '../../../../lib/urls';
 
 // Infer a deal-type badge (icon + label) from the deal's category / name
 const getDealBadge = (deal: { name?: string; category?: string; package_type?: string }) => {
@@ -140,7 +141,7 @@ const SpecialTopDeals: React.FC = () => {
                   return (
                     <Link
                       key={deal.id}
-                      to={`/packages/${deal.country?.slug || 'unknown'}/${deal.slug}/`}
+                      to={getPackageUrl(deal)}
                       className="relative flex-shrink-0 w-80 h-96 rounded-xl overflow-hidden group cursor-pointer block shadow-md hover:shadow-xl transition-shadow duration-300"
                     >
                       {/* Card image */}

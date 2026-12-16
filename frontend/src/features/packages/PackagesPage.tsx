@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import DOMPurify from 'dompurify';
 import SeoHead from '../../components/seo/SeoHead';
 import { buildAbsoluteUrl, SITE_NAME, SITE_URL } from '../../lib/seo-config';
 import { getPackageUrl } from '../../lib/urls';
+import type { Package } from '../../lib/types/api';
 
 // Components
 import Button from '../../components/ui/Button';
@@ -21,8 +22,58 @@ import { useActivePackagePriceCharts } from '../../lib/hooks/usePackagePriceChar
 import { getImageUrlWithFallback, IMAGE_VARIANTS } from '../../utils/imageUtils';
 
 // Filter options
-const priceRanges = ['All', '$0-$1000', '$1000-$2000', '$2000-$3000', '$3000+'];
-const durations = ['All', '1-3 days', '4-7 days', '8-14 days', '14+ days'];
+interface NumericRangeOption {
+  label: string;
+  min: number;
+  max: number;
+}
+
+const PRICE_RANGE_OPTIONS: NumericRangeOption[] = [
+  { label: '$0-$1000', min: 0, max: 1000 },
+  { label: '$1000-$2000', min: 1000, max: 2000 },
+  { label: '$2000-$3000', min: 2000, max: 3000 },
+  { label: '$3000+', min: 3000, max: Infinity },
+];
+
+const DURATION_OPTIONS: NumericRangeOption[] = [
+  { label: '1-3 days', min: 1, max: 3 },
+  { label: '4-7 days', min: 4, max: 7 },
+  { label: '8-14 days', min: 8, max: 14 },
+  { label: '14+ days', min: 14, max: Infinity },
+];
+
+const matchesPackageType = (pkg: Package, packageType: 'All' | 'Safari' | 'Holiday'): boolean => {
+  if (packageType === 'All') return true;
+  const pkgType = (pkg.package_type || 'safari').toLowerCase();
+  return pkgType === packageType.toLowerCase();
+};
+
+const matchesCountry = (pkg: Package, countryName: string): boolean => {
+  if (countryName === 'All') return true;
+  if (pkg.country?.name === countryName) return true;
+  return pkg.countries?.some(c => c.name === countryName) ?? false;
+};
+
+const matchesHolidayType = (pkg: Package, holidayTypeName: string): boolean => {
+  if (holidayTypeName === 'All') return true;
+  return pkg.holiday_types?.some(ht => ht.name === holidayTypeName) ?? false;
+};
+
+const matchesPriceRange = (pkg: Package, priceRangeLabel: string): boolean => {
+  if (priceRangeLabel === 'All') return true;
+  const range = PRICE_RANGE_OPTIONS.find(opt => opt.label === priceRangeLabel);
+  if (!range) return true;
+  if (typeof pkg.price !== 'number' || Number.isNaN(pkg.price)) return false;
+  return pkg.price >= range.min && pkg.price <= range.max;
+};
+
+const matchesDuration = (pkg: Package, durationLabel: string): boolean => {
+  if (durationLabel === 'All') return true;
+  const range = DURATION_OPTIONS.find(opt => opt.label === durationLabel);
+  if (!range) return true;
+  if (typeof pkg.duration_days !== 'number' || Number.isNaN(pkg.duration_days)) return false;
+  return pkg.duration_days >= range.min && pkg.duration_days <= range.max;
+};
 
 // Component for package price display
 const PackagePriceDisplay: React.FC<{ packageId: number; basePrice: number }> = ({ packageId, basePrice }) => {
@@ -55,7 +106,7 @@ const PackagesPage: React.FC = () => {
   const { data: holidayTypesData, isLoading: isLoadingHolidayTypes } = useHolidayTypes();
 
   // State for hero packages (featured or latest)
-  const [heroPackages, setHeroPackages] = useState([]);
+  const [heroPackages, setHeroPackages] = useState<Package[]>([]);
 
   // URL Search Params
   const [searchParams] = useSearchParams();
@@ -116,61 +167,225 @@ const PackagesPage: React.FC = () => {
     }
   }, [searchParams, countriesData, holidayTypesData]);
 
-  // Prepare filter options from API data
-  const countryOptions = !isLoadingCountries && countriesData
-    ? ['All', ...countriesData.map(country => country.name)]
-    : ['All'];
-
-  const holidayTypeOptions = !isLoadingHolidayTypes && holidayTypesData
-    ? ['All', ...holidayTypesData.map(type => type.name)]
-    : ['All'];
-
   // Pagination
   const packagesPerPage = 6;
-  const packages = packagesData || [];
+  const packages = useMemo(() => packagesData || [], [packagesData]);
 
-  // Apply filters
-  const filteredPackages = packages.filter(pkg => {
-    // Package Type filter
-    if (selectedPackageType !== 'All') {
-      const pkgType = (pkg.package_type || 'safari').toLowerCase();
-      if (pkgType !== selectedPackageType.toLowerCase()) return false;
+  // Faceted subsets: packages matching all OTHER active filters for each dimension,
+  // so every visible filter option is guaranteed to have >= 1 matching package.
+  const packagesForPackageType = useMemo(
+    () =>
+      packages.filter(
+        pkg =>
+          matchesCountry(pkg, selectedCountry) &&
+          matchesHolidayType(pkg, selectedHolidayType) &&
+          matchesPriceRange(pkg, selectedPriceRange) &&
+          matchesDuration(pkg, selectedDuration)
+      ),
+    [packages, selectedCountry, selectedHolidayType, selectedPriceRange, selectedDuration]
+  );
+
+  const packagesForCountry = useMemo(
+    () =>
+      packages.filter(
+        pkg =>
+          matchesPackageType(pkg, selectedPackageType) &&
+          matchesHolidayType(pkg, selectedHolidayType) &&
+          matchesPriceRange(pkg, selectedPriceRange) &&
+          matchesDuration(pkg, selectedDuration)
+      ),
+    [packages, selectedPackageType, selectedHolidayType, selectedPriceRange, selectedDuration]
+  );
+
+  const packagesForHolidayType = useMemo(
+    () =>
+      packages.filter(
+        pkg =>
+          matchesPackageType(pkg, selectedPackageType) &&
+          matchesCountry(pkg, selectedCountry) &&
+          matchesPriceRange(pkg, selectedPriceRange) &&
+          matchesDuration(pkg, selectedDuration)
+      ),
+    [packages, selectedPackageType, selectedCountry, selectedPriceRange, selectedDuration]
+  );
+
+  const packagesForPriceRange = useMemo(
+    () =>
+      packages.filter(
+        pkg =>
+          matchesPackageType(pkg, selectedPackageType) &&
+          matchesCountry(pkg, selectedCountry) &&
+          matchesHolidayType(pkg, selectedHolidayType) &&
+          matchesDuration(pkg, selectedDuration)
+      ),
+    [packages, selectedPackageType, selectedCountry, selectedHolidayType, selectedDuration]
+  );
+
+  const packagesForDuration = useMemo(
+    () =>
+      packages.filter(
+        pkg =>
+          matchesPackageType(pkg, selectedPackageType) &&
+          matchesCountry(pkg, selectedCountry) &&
+          matchesHolidayType(pkg, selectedHolidayType) &&
+          matchesPriceRange(pkg, selectedPriceRange)
+      ),
+    [packages, selectedPackageType, selectedCountry, selectedHolidayType, selectedPriceRange]
+  );
+
+  // Package type tab counts & visibility
+  const safariCount = useMemo(
+    () => packagesForPackageType.filter(pkg => matchesPackageType(pkg, 'Safari')).length,
+    [packagesForPackageType]
+  );
+  const holidayCount = useMemo(
+    () => packagesForPackageType.filter(pkg => matchesPackageType(pkg, 'Holiday')).length,
+    [packagesForPackageType]
+  );
+  const showSafariTab = safariCount > 0 || selectedPackageType === 'Safari';
+  const showHolidayTab = holidayCount > 0 || selectedPackageType === 'Holiday';
+  const showPackageTypeTabs = !isLoadingPackages && (showSafariTab || showHolidayTab);
+
+  // Available Destination options (only countries with matching packages, preserving active selection)
+  const availableCountries = useMemo(() => {
+    const presentNames = new Set<string>();
+    packagesForCountry.forEach(pkg => {
+      if (pkg.country?.name) presentNames.add(pkg.country.name);
+      pkg.countries?.forEach(c => {
+        if (c?.name) presentNames.add(c.name);
+      });
+    });
+
+    const ordered: string[] = [];
+    const added = new Set<string>();
+    if (countriesData) {
+      countriesData.forEach(c => {
+        if (presentNames.has(c.name) && !added.has(c.name)) {
+          ordered.push(c.name);
+          added.add(c.name);
+        }
+      });
+    }
+    Array.from(presentNames)
+      .filter(name => !added.has(name))
+      .sort((a, b) => a.localeCompare(b))
+      .forEach(name => {
+        ordered.push(name);
+        added.add(name);
+      });
+
+    if (selectedCountry !== 'All' && !added.has(selectedCountry)) {
+      ordered.push(selectedCountry);
     }
 
-    // Country filter
-    if (selectedCountry !== 'All' && pkg.country?.name !== selectedCountry) return false;
+    return ordered;
+  }, [packagesForCountry, countriesData, selectedCountry]);
 
-    // Holiday type filter
-    if (selectedHolidayType !== 'All') {
-      const packageHolidayTypes = pkg.holiday_types?.map(ht => ht.name) || [];
-      if (!packageHolidayTypes.includes(selectedHolidayType)) return false;
+  const countryOptions = useMemo(() => ['All', ...availableCountries], [availableCountries]);
+
+  // Available Holiday Type options (only holiday types with matching packages, preserving active selection)
+  const availableHolidayTypes = useMemo(() => {
+    const presentNames = new Set<string>();
+    packagesForHolidayType.forEach(pkg => {
+      pkg.holiday_types?.forEach(ht => {
+        if (ht?.name) presentNames.add(ht.name);
+      });
+    });
+
+    const ordered: string[] = [];
+    const added = new Set<string>();
+    if (holidayTypesData) {
+      holidayTypesData.forEach(ht => {
+        if (presentNames.has(ht.name) && !added.has(ht.name)) {
+          ordered.push(ht.name);
+          added.add(ht.name);
+        }
+      });
+    }
+    Array.from(presentNames)
+      .filter(name => !added.has(name))
+      .sort((a, b) => a.localeCompare(b))
+      .forEach(name => {
+        ordered.push(name);
+        added.add(name);
+      });
+
+    if (selectedHolidayType !== 'All' && !added.has(selectedHolidayType)) {
+      ordered.push(selectedHolidayType);
     }
 
-    // Price range filter
-    if (selectedPriceRange !== 'All') {
-      const [min, max] = selectedPriceRange
-        .replace('$', '')
-        .split('-')
-        .map(val => val === '+' ? Infinity : parseInt(val));
+    return ordered;
+  }, [packagesForHolidayType, holidayTypesData, selectedHolidayType]);
 
-      if (pkg.price < min || pkg.price > max) return false;
-    }
+  const holidayTypeOptions = useMemo(() => ['All', ...availableHolidayTypes], [availableHolidayTypes]);
 
-    // Duration filter
-    if (selectedDuration !== 'All') {
-      const [min, max] = selectedDuration
-        .split(' ')[0]
-        .split('-')
-        .map(val => val === '+' ? Infinity : parseInt(val));
+  // Available Price Range options (only ranges with matching packages, preserving active selection)
+  const availablePriceRanges = useMemo(
+    () =>
+      PRICE_RANGE_OPTIONS.filter(
+        opt =>
+          opt.label === selectedPriceRange ||
+          packagesForPriceRange.some(pkg => matchesPriceRange(pkg, opt.label))
+      ).map(opt => opt.label),
+    [packagesForPriceRange, selectedPriceRange]
+  );
 
-      if (pkg.duration_days < min || pkg.duration_days > max) return false;
-    }
+  const priceRangeOptions = useMemo(() => ['All', ...availablePriceRanges], [availablePriceRanges]);
 
-    return true;
-  });
+  // Available Duration options (only ranges with matching packages, preserving active selection)
+  const availableDurations = useMemo(
+    () =>
+      DURATION_OPTIONS.filter(
+        opt =>
+          opt.label === selectedDuration ||
+          packagesForDuration.some(pkg => matchesDuration(pkg, opt.label))
+      ).map(opt => opt.label),
+    [packagesForDuration, selectedDuration]
+  );
 
-  const totalPackages = filteredPackages.length;
-  const totalPages = Math.ceil(totalPackages / packagesPerPage);
+  const durationOptions = useMemo(() => ['All', ...availableDurations], [availableDurations]);
+
+  const showCountryFilter = availableCountries.length > 0;
+  const showHolidayTypeFilter = availableHolidayTypes.length > 0;
+  const showPriceRangeFilter = availablePriceRanges.length > 0;
+  const showDurationFilter = availableDurations.length > 0;
+  const visibleFilterCount = [
+    showCountryFilter,
+    showHolidayTypeFilter,
+    showPriceRangeFilter,
+    showDurationFilter,
+  ].filter(Boolean).length;
+
+  const hasActiveDropdownFilters =
+    selectedCountry !== 'All' ||
+    selectedHolidayType !== 'All' ||
+    selectedPriceRange !== 'All' ||
+    selectedDuration !== 'All';
+
+  const showFilterPanel = !isLoadingPackages && (visibleFilterCount > 0 || hasActiveDropdownFilters);
+
+  const filterGridClass =
+    visibleFilterCount === 1
+      ? 'grid grid-cols-1 md:max-w-sm gap-6'
+      : visibleFilterCount === 2
+        ? 'grid grid-cols-1 md:grid-cols-2 gap-6'
+        : visibleFilterCount === 3
+          ? 'grid grid-cols-1 md:grid-cols-3 gap-6'
+          : 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6';
+
+  // Apply all active filters
+  const filteredPackages = useMemo(
+    () =>
+      packages.filter(
+        pkg =>
+          matchesPackageType(pkg, selectedPackageType) &&
+          matchesCountry(pkg, selectedCountry) &&
+          matchesHolidayType(pkg, selectedHolidayType) &&
+          matchesPriceRange(pkg, selectedPriceRange) &&
+          matchesDuration(pkg, selectedDuration)
+      ),
+    [packages, selectedPackageType, selectedCountry, selectedHolidayType, selectedPriceRange, selectedDuration]
+  );
 
   // Get current packages (cumulative for "Load More")
   const currentPackages = filteredPackages.slice(0, currentPage * packagesPerPage);
@@ -249,212 +464,256 @@ const PackagesPage: React.FC = () => {
       <div className="fluid-container pb-12">
 
         {/* Package Category Selector Tabs */}
-        <div className="flex flex-wrap items-center gap-3 mb-6">
-          <button
-            onClick={() => { setSelectedPackageType('All'); setCurrentPage(1); }}
-            className={`px-5 py-2.5 rounded-full text-sm font-semibold transition-all duration-200 shadow-sm ${
-              selectedPackageType === 'All'
-                ? 'bg-gray-900 text-white shadow-md'
-                : 'bg-white text-gray-700 border border-gray-200 hover:bg-gray-50'
-            }`}
-          >
-            All Packages ({packagesData?.length || 0})
-          </button>
-          <button
-            onClick={() => { setSelectedPackageType('Safari'); setCurrentPage(1); }}
-            className={`px-5 py-2.5 rounded-full text-sm font-semibold flex items-center gap-2 transition-all duration-200 shadow-sm ${
-              selectedPackageType === 'Safari'
-                ? 'bg-amber-600 text-white shadow-md shadow-amber-600/20'
-                : 'bg-white text-gray-700 border border-gray-200 hover:border-amber-300 hover:bg-amber-50/40'
-            }`}
-          >
-            <span>🦁</span>
-            <span>Safari Packages</span>
-          </button>
-          <button
-            onClick={() => { setSelectedPackageType('Holiday'); setCurrentPage(1); }}
-            className={`px-5 py-2.5 rounded-full text-sm font-semibold flex items-center gap-2 transition-all duration-200 shadow-sm ${
-              selectedPackageType === 'Holiday'
-                ? 'bg-teal text-white shadow-md shadow-teal/20'
-                : 'bg-white text-gray-700 border border-gray-200 hover:border-teal hover:bg-teal/5'
-            }`}
-          >
-            <span>🏖️</span>
-            <span>Holiday Packages</span>
-          </button>
-        </div>
+        {showPackageTypeTabs && (
+          <div className="flex flex-wrap items-center gap-3 mb-6">
+            <button
+              onClick={() => { setSelectedPackageType('All'); setCurrentPage(1); }}
+              className={`px-5 py-2.5 rounded-full text-sm font-semibold transition-all duration-200 shadow-sm ${
+                selectedPackageType === 'All'
+                  ? 'bg-gray-900 text-white shadow-md'
+                  : 'bg-white text-gray-700 border border-gray-200 hover:bg-gray-50'
+              }`}
+            >
+              All Packages ({packagesForPackageType.length})
+            </button>
+            {showSafariTab && (
+              <button
+                onClick={() => { setSelectedPackageType('Safari'); setCurrentPage(1); }}
+                className={`px-5 py-2.5 rounded-full text-sm font-semibold flex items-center gap-2 transition-all duration-200 shadow-sm ${
+                  selectedPackageType === 'Safari'
+                    ? 'bg-amber-600 text-white shadow-md shadow-amber-600/20'
+                    : 'bg-white text-gray-700 border border-gray-200 hover:border-amber-300 hover:bg-amber-50/40'
+                }`}
+              >
+                <span>🦁</span>
+                <span>Safari Packages ({safariCount})</span>
+              </button>
+            )}
+            {showHolidayTab && (
+              <button
+                onClick={() => { setSelectedPackageType('Holiday'); setCurrentPage(1); }}
+                className={`px-5 py-2.5 rounded-full text-sm font-semibold flex items-center gap-2 transition-all duration-200 shadow-sm ${
+                  selectedPackageType === 'Holiday'
+                    ? 'bg-teal text-white shadow-md shadow-teal/20'
+                    : 'bg-white text-gray-700 border border-gray-200 hover:border-teal hover:bg-teal/5'
+                }`}
+              >
+                <span>🏖️</span>
+                <span>Holiday Packages ({holidayCount})</span>
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Filters */}
-        <div className="bg-gradient-to-r from-white to-gray-50 border border-gray-200 rounded-xl shadow-lg p-6 mb-8">
-          <div className="flex items-center justify-between mb-6">
-            <div className="flex items-center space-x-3">
-              <div className="p-2 bg-primary-light/40 rounded-lg">
-                <svg className="w-6 h-6 text-primary-dark" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
-                </svg>
-              </div>
-              <div>
-                <h2 className="text-xl font-semibold text-gray-900">Find Your Perfect Package</h2>
-                <p className="text-sm text-gray-600">Refine your search with these filters</p>
-              </div>
-            </div>
-            <Button
-              onClick={handleResetFilters}
-              variant="secondary"
-              className="px-4 py-2 text-sm font-medium bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors duration-200"
-            >
-              <svg className="w-4 h-4 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-              </svg>
-              Reset All
-            </Button>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {/* Destination Filter */}
-            <div className="space-y-2">
-              <label className="flex items-center text-sm font-medium text-gray-700">
-                <svg className="w-4 h-4 mr-2 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                </svg>
-                Destination
-              </label>
-              <div className="relative">
-                <select
-                  className="w-full px-4 py-3 bg-white border border-gray-300 rounded-lg shadow-sm focus:ring-2 focus:ring-primary focus:border-primary transition-all duration-200 appearance-none pr-10"
-                  value={selectedCountry}
-                  onChange={(e) => setSelectedCountry(e.target.value)}
-                  disabled={isLoadingCountries}
-                >
-                  {countryOptions.map(country => (
-                    <option key={country} value={country}>{country}</option>
-                  ))}
-                </select>
-                <div className="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none">
-                  <svg className="w-5 h-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+        {showFilterPanel && (
+          <div className="bg-gradient-to-r from-white to-gray-50 border border-gray-200 rounded-xl shadow-lg p-6 mb-8">
+            <div className="flex items-center justify-between mb-6">
+              <div className="flex items-center space-x-3">
+                <div className="p-2 bg-primary-light/40 rounded-lg">
+                  <svg className="w-6 h-6 text-primary-dark" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
                   </svg>
                 </div>
-              </div>
-            </div>
-
-            {/* Holiday Type Filter */}
-            <div className="space-y-2">
-              <label className="flex items-center text-sm font-medium text-gray-700">
-                <svg className="w-4 h-4 mr-2 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                </svg>
-                Holiday Type
-              </label>
-              <div className="relative">
-                <select
-                  className="w-full px-4 py-3 bg-white border border-gray-300 rounded-lg shadow-sm focus:ring-2 focus:ring-primary focus:border-primary transition-all duration-200 appearance-none pr-10"
-                  value={selectedHolidayType}
-                  onChange={(e) => setSelectedHolidayType(e.target.value)}
-                  disabled={isLoadingHolidayTypes}
-                >
-                  {holidayTypeOptions.map(type => (
-                    <option key={type} value={type}>{type}</option>
-                  ))}
-                </select>
-                <div className="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none">
-                  <svg className="w-5 h-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                  </svg>
+                <div>
+                  <h2 className="text-xl font-semibold text-gray-900">Find Your Perfect Package</h2>
+                  <p className="text-sm text-gray-600">Refine your search with these filters</p>
                 </div>
               </div>
-            </div>
-
-            {/* Price Range Filter */}
-            <div className="space-y-2">
-              <label className="flex items-center text-sm font-medium text-gray-700">
-                <svg className="w-4 h-4 mr-2 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1" />
-                </svg>
-                Price Range
-              </label>
-              <div className="relative">
-                <select
-                  className="w-full px-4 py-3 bg-white border border-gray-300 rounded-lg shadow-sm focus:ring-2 focus:ring-primary focus:border-primary transition-all duration-200 appearance-none pr-10"
-                  value={selectedPriceRange}
-                  onChange={(e) => setSelectedPriceRange(e.target.value)}
+              {(hasActiveDropdownFilters || selectedPackageType !== 'All') && (
+                <Button
+                  onClick={handleResetFilters}
+                  variant="secondary"
+                  className="px-4 py-2 text-sm font-medium bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors duration-200"
                 >
-                  {priceRanges.map(range => (
-                    <option key={range} value={range}>{range}</option>
-                  ))}
-                </select>
-                <div className="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none">
-                  <svg className="w-5 h-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                  <svg className="w-4 h-4 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                   </svg>
-                </div>
-              </div>
+                  Reset All
+                </Button>
+              )}
             </div>
 
-            {/* Duration Filter */}
-            <div className="space-y-2">
-              <label className="flex items-center text-sm font-medium text-gray-700">
-                <svg className="w-4 h-4 mr-2 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                Duration
-              </label>
-              <div className="relative">
-                <select
-                  className="w-full px-4 py-3 bg-white border border-gray-300 rounded-lg shadow-sm focus:ring-2 focus:ring-primary focus:border-primary transition-all duration-200 appearance-none pr-10"
-                  value={selectedDuration}
-                  onChange={(e) => setSelectedDuration(e.target.value)}
-                >
-                  {durations.map(duration => (
-                    <option key={duration} value={duration}>{duration}</option>
-                  ))}
-                </select>
-                <div className="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none">
-                  <svg className="w-5 h-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                  </svg>
-                </div>
-              </div>
-            </div>
-          </div>
+            {visibleFilterCount > 0 && (
+              <div className={filterGridClass}>
+                {/* Destination Filter */}
+                {showCountryFilter && (
+                  <div className="space-y-2">
+                    <label className="flex items-center text-sm font-medium text-gray-700">
+                      <svg className="w-4 h-4 mr-2 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                      </svg>
+                      Destination
+                    </label>
+                    <div className="relative">
+                      <select
+                        className="w-full px-4 py-3 bg-white border border-gray-300 rounded-lg shadow-sm focus:ring-2 focus:ring-primary focus:border-primary transition-all duration-200 appearance-none pr-10"
+                        value={selectedCountry}
+                        onChange={(e) => { setSelectedCountry(e.target.value); setCurrentPage(1); }}
+                        disabled={isLoadingCountries}
+                      >
+                        {countryOptions.map(country => (
+                          <option key={country} value={country}>{country}</option>
+                        ))}
+                      </select>
+                      <div className="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none">
+                        <svg className="w-5 h-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                        </svg>
+                      </div>
+                    </div>
+                  </div>
+                )}
 
-          {/* Active Filters Summary */}
-          {(selectedCountry !== 'All' || selectedHolidayType !== 'All' || selectedPriceRange !== 'All' || selectedDuration !== 'All') && (
-            <div className="mt-6 pt-4 border-t border-gray-200">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-2 text-sm text-gray-600">
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                  <span>Active filters:</span>
-                  <div className="flex flex-wrap gap-2">
-                    {selectedCountry !== 'All' && (
-                      <span className="inline-flex items-center px-2 py-1 rounded-full text-xs bg-primary-light/30 text-primary-dark">
-                        {selectedCountry}
-                      </span>
-                    )}
-                    {selectedHolidayType !== 'All' && (
-                      <span className="inline-flex items-center px-2 py-1 rounded-full text-xs bg-primary-light/30 text-primary-dark">
-                        {selectedHolidayType}
-                      </span>
-                    )}
-                    {selectedPriceRange !== 'All' && (
-                      <span className="inline-flex items-center px-2 py-1 rounded-full text-xs bg-primary-light/30 text-primary-dark">
-                        {selectedPriceRange}
-                      </span>
-                    )}
-                    {selectedDuration !== 'All' && (
-                      <span className="inline-flex items-center px-2 py-1 rounded-full text-xs bg-primary-light/30 text-primary-dark">
-                        {selectedDuration}
-                      </span>
-                    )}
+                {/* Holiday Type Filter */}
+                {showHolidayTypeFilter && (
+                  <div className="space-y-2">
+                    <label className="flex items-center text-sm font-medium text-gray-700">
+                      <svg className="w-4 h-4 mr-2 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                      </svg>
+                      Holiday Type
+                    </label>
+                    <div className="relative">
+                      <select
+                        className="w-full px-4 py-3 bg-white border border-gray-300 rounded-lg shadow-sm focus:ring-2 focus:ring-primary focus:border-primary transition-all duration-200 appearance-none pr-10"
+                        value={selectedHolidayType}
+                        onChange={(e) => { setSelectedHolidayType(e.target.value); setCurrentPage(1); }}
+                        disabled={isLoadingHolidayTypes}
+                      >
+                        {holidayTypeOptions.map(type => (
+                          <option key={type} value={type}>{type}</option>
+                        ))}
+                      </select>
+                      <div className="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none">
+                        <svg className="w-5 h-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                        </svg>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Price Range Filter */}
+                {showPriceRangeFilter && (
+                  <div className="space-y-2">
+                    <label className="flex items-center text-sm font-medium text-gray-700">
+                      <svg className="w-4 h-4 mr-2 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1" />
+                      </svg>
+                      Price Range
+                    </label>
+                    <div className="relative">
+                      <select
+                        className="w-full px-4 py-3 bg-white border border-gray-300 rounded-lg shadow-sm focus:ring-2 focus:ring-primary focus:border-primary transition-all duration-200 appearance-none pr-10"
+                        value={selectedPriceRange}
+                        onChange={(e) => { setSelectedPriceRange(e.target.value); setCurrentPage(1); }}
+                      >
+                        {priceRangeOptions.map(range => (
+                          <option key={range} value={range}>{range}</option>
+                        ))}
+                      </select>
+                      <div className="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none">
+                        <svg className="w-5 h-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                        </svg>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Duration Filter */}
+                {showDurationFilter && (
+                  <div className="space-y-2">
+                    <label className="flex items-center text-sm font-medium text-gray-700">
+                      <svg className="w-4 h-4 mr-2 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                      Duration
+                    </label>
+                    <div className="relative">
+                      <select
+                        className="w-full px-4 py-3 bg-white border border-gray-300 rounded-lg shadow-sm focus:ring-2 focus:ring-primary focus:border-primary transition-all duration-200 appearance-none pr-10"
+                        value={selectedDuration}
+                        onChange={(e) => { setSelectedDuration(e.target.value); setCurrentPage(1); }}
+                      >
+                        {durationOptions.map(duration => (
+                          <option key={duration} value={duration}>{duration}</option>
+                        ))}
+                      </select>
+                      <div className="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none">
+                        <svg className="w-5 h-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                        </svg>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Active Filters Summary */}
+            {hasActiveDropdownFilters && (
+              <div className="mt-6 pt-4 border-t border-gray-200">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center flex-wrap gap-2 text-sm text-gray-600">
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span>Active filters:</span>
+                    <div className="flex flex-wrap gap-2">
+                      {selectedCountry !== 'All' && (
+                        <button
+                          type="button"
+                          onClick={() => { setSelectedCountry('All'); setCurrentPage(1); }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs bg-primary-light/30 text-primary-dark hover:bg-primary-light/50 transition-colors"
+                          aria-label={`Remove destination filter ${selectedCountry}`}
+                        >
+                          <span>{selectedCountry}</span>
+                          <span aria-hidden="true">×</span>
+                        </button>
+                      )}
+                      {selectedHolidayType !== 'All' && (
+                        <button
+                          type="button"
+                          onClick={() => { setSelectedHolidayType('All'); setCurrentPage(1); }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs bg-primary-light/30 text-primary-dark hover:bg-primary-light/50 transition-colors"
+                          aria-label={`Remove holiday type filter ${selectedHolidayType}`}
+                        >
+                          <span>{selectedHolidayType}</span>
+                          <span aria-hidden="true">×</span>
+                        </button>
+                      )}
+                      {selectedPriceRange !== 'All' && (
+                        <button
+                          type="button"
+                          onClick={() => { setSelectedPriceRange('All'); setCurrentPage(1); }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs bg-primary-light/30 text-primary-dark hover:bg-primary-light/50 transition-colors"
+                          aria-label={`Remove price range filter ${selectedPriceRange}`}
+                        >
+                          <span>{selectedPriceRange}</span>
+                          <span aria-hidden="true">×</span>
+                        </button>
+                      )}
+                      {selectedDuration !== 'All' && (
+                        <button
+                          type="button"
+                          onClick={() => { setSelectedDuration('All'); setCurrentPage(1); }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs bg-primary-light/30 text-primary-dark hover:bg-primary-light/50 transition-colors"
+                          aria-label={`Remove duration filter ${selectedDuration}`}
+                        >
+                          <span>{selectedDuration}</span>
+                          <span aria-hidden="true">×</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        )}
 
         {/* Results */}
         <div className="mt-8">
@@ -469,7 +728,9 @@ const PackagesPage: React.FC = () => {
             </div>
           ) : (
             <>
-              <p className="text-gray-600 mb-4">{filteredPackages.length} packages found</p>
+              <p className="text-gray-600 mb-4">
+                {filteredPackages.length} {filteredPackages.length === 1 ? 'package' : 'packages'} found
+              </p>
 
               {filteredPackages.length === 0 ? (
                 <div className="text-center py-12">

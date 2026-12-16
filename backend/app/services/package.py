@@ -50,8 +50,8 @@ class PackageService:
         query = db.query(Package).options(
             joinedload(Package.country),
             selectinload(Package.countries),
+            selectinload(Package.holiday_types),
             selectinload(Package.tags)
-            # Removed joinedload(Package.holiday_types) - causes memory spike
             # Other relationships (inclusion_items, exclusion_items) are lazy-loaded on access
         ).filter(Package.is_active == True)
 
@@ -86,6 +86,7 @@ class PackageService:
         query = db.query(Package).options(
             joinedload(Package.country),
             selectinload(Package.countries),
+            selectinload(Package.holiday_types),
             selectinload(Package.tags)
         )
 
@@ -131,7 +132,9 @@ class PackageService:
         from app.models.country import Country
         query = db.query(Package).options(
             joinedload(Package.country),
-            selectinload(Package.countries)
+            selectinload(Package.countries),
+            selectinload(Package.holiday_types),
+            selectinload(Package.tags)
         ).filter(
             Package.is_active == True,
             or_(
@@ -172,9 +175,9 @@ class PackageService:
         return query.options(
             joinedload(Package.country),
             selectinload(Package.countries),
+            selectinload(Package.holiday_types),
             selectinload(Package.inclusion_items),
             selectinload(Package.tags)
-            # Removed joinedload(Package.holiday_types) - causes circular loading
         ).order_by(Package.order_index.asc(), Package.created_at.desc(), Package.id.desc()).offset(skip).limit(limit).all()
 
     def get_packages_by_holiday_type(self, db: Session, holiday_type_id: int, skip: int = 0, limit: int = 100) -> List[Package]:
@@ -183,8 +186,9 @@ class PackageService:
         """
         return db.query(Package).options(
             joinedload(Package.country),
-            selectinload(Package.countries)
-            # Removed joinedload(Package.holiday_types) - causes circular loading
+            selectinload(Package.countries),
+            selectinload(Package.holiday_types),
+            selectinload(Package.tags)
         ).filter(
             Package.holiday_types.any(HolidayType.id == holiday_type_id),
             Package.is_active == True

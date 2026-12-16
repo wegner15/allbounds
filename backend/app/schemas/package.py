@@ -125,6 +125,7 @@ class PackageListResponse(BaseModel):
     updated_at: Optional[datetime] = None
     country: CountryResponse  # Only load country, not all relationships
     countries: List[CountryResponse] = []  # Additional destinations
+    holiday_types: List[HolidayTypeResponse] = []  # Holiday types for filtering
     tags: List[ContentTagResponse] = []  # Tags for filtering
     
     class Config:

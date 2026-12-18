@@ -4,6 +4,7 @@ import { suppliersApi } from '../../../../lib/api/suppliers';
 import { financeApi } from '../../../../lib/api/finance';
 import type { Supplier, SupplierBill, FinanceCategoryOption } from '../../../../lib/types/finance';
 import { DEFAULT_INVOICE_CATEGORIES, normalizeCategories, ensureCategoryIncluded } from '../utils/categoryUtils';
+import { SupplierSearchSelect } from './SupplierSearchSelect';
 
 interface SupplierBillModalProps {
   isOpen: boolean;
@@ -145,21 +146,19 @@ export const SupplierBillModal: React.FC<SupplierBillModalProps> = ({
 
           {/* Supplier Picker */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">
+            <label
+              htmlFor="supplier-bill-supplier-select"
+              className="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5"
+            >
               Supplier <span className="text-red-500">*</span>
             </label>
-            <select
+            <SupplierSearchSelect
+              id="supplier-bill-supplier-select"
+              suppliers={suppliers}
               value={supplierId}
-              onChange={(e) => setSupplierId(Number(e.target.value))}
-              className="w-full px-3.5 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-teal-500 text-sm bg-white"
-              required
-            >
-              {suppliers.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} ({s.category.replace('_', ' ').toUpperCase()})
-                </option>
-              ))}
-            </select>
+              onChange={setSupplierId}
+              placeholder="Search and select a supplier..."
+            />
           </div>
 
           {/* Reference & Category */}

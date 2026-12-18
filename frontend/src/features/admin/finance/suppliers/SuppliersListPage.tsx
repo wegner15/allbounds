@@ -318,19 +318,39 @@ export const SuppliersListPage: React.FC = () => {
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {suppliers.map((s) => (
-                  <tr key={s.id} className="hover:bg-gray-50/70 transition-colors group">
+                  <tr
+                    key={s.id}
+                    className={`hover:bg-gray-50/70 transition-colors group ${
+                      s.is_active === false ? 'bg-amber-50/30' : ''
+                    }`}
+                  >
                     <td className="py-3.5 px-4 font-medium text-gray-900">
                       <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-full bg-purple-100/60 text-purple-800 flex items-center justify-center font-bold text-xs shrink-0">
+                        <div
+                          className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${
+                            s.is_active === false
+                              ? 'bg-gray-200 text-gray-500'
+                              : 'bg-purple-100/60 text-purple-800'
+                          }`}
+                        >
                           {s.name.charAt(0).toUpperCase()}
                         </div>
                         <div>
-                          <Link
-                            to={`/admin/finance/suppliers/${s.id}`}
-                            className="font-semibold text-gray-900 hover:text-teal-700 transition-colors block"
-                          >
-                            {s.name}
-                          </Link>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <Link
+                              to={`/admin/finance/suppliers/${s.id}`}
+                              className={`font-semibold hover:text-teal-700 transition-colors ${
+                                s.is_active === false ? 'text-gray-500' : 'text-gray-900'
+                              }`}
+                            >
+                              {s.name}
+                            </Link>
+                            {s.is_active === false && (
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide bg-amber-100 text-amber-800 border border-amber-200">
+                                Inactive
+                              </span>
+                            )}
+                          </div>
                           <span className="text-xs text-gray-400 font-mono block">{s.supplier_code}</span>
                         </div>
                       </div>

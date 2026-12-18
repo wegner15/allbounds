@@ -42,6 +42,7 @@ export const SupplierEditorModal: React.FC<SupplierEditorModalProps> = ({
   const [momoNumber, setMomoNumber] = useState('');
   const [momoName, setMomoName] = useState('');
   const [notes, setNotes] = useState('');
+  const [isActive, setIsActive] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -81,6 +82,7 @@ export const SupplierEditorModal: React.FC<SupplierEditorModalProps> = ({
       setMomoNumber(supplierToEdit.mobile_money_details?.number || '');
       setMomoName(supplierToEdit.mobile_money_details?.account_name || '');
       setNotes(supplierToEdit.notes || '');
+      setIsActive(supplierToEdit.is_active ?? true);
     } else {
       setName('');
       setCategory('lodge_hotel');
@@ -99,6 +101,7 @@ export const SupplierEditorModal: React.FC<SupplierEditorModalProps> = ({
       setMomoNumber('');
       setMomoName('');
       setNotes('');
+      setIsActive(true);
     }
     setError(null);
   }, [supplierToEdit, isOpen]);
@@ -131,6 +134,7 @@ export const SupplierEditorModal: React.FC<SupplierEditorModalProps> = ({
         bank_details: bankName ? { bank_name: bankName, account_number: accountNumber, account_name: accountName } : {},
         mobile_money_details: momoNumber ? { number: momoNumber, account_name: momoName } : {},
         notes,
+        is_active: isActive,
       };
 
       let res: Supplier;
@@ -354,6 +358,45 @@ export const SupplierEditorModal: React.FC<SupplierEditorModalProps> = ({
               placeholder="e.g. Contract rate agreement valid through Dec 2026."
               className="w-full px-3.5 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-teal-500 text-sm"
             />
+          </div>
+
+          {/* Active / Inactive Status Toggle */}
+          <div className="flex items-center justify-between gap-4 p-3.5 rounded-xl border border-gray-200 bg-gray-50/70">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold text-gray-800">Supplier Status</span>
+                <span
+                  className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide ${
+                    isActive
+                      ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                      : 'bg-amber-100 text-amber-800 border border-amber-200'
+                  }`}
+                >
+                  {isActive ? 'Active' : 'Inactive'}
+                </span>
+              </div>
+              <p className="text-xs text-gray-500 mt-0.5">
+                {isActive
+                  ? 'Appears in invoice expense and supplier bill dropdowns.'
+                  : 'Archived — hidden from invoice expense dropdowns. Toggle on to reactivate.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={isActive}
+              aria-label="Toggle supplier active status"
+              onClick={() => setIsActive((prev) => !prev)}
+              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2 ${
+                isActive ? 'bg-teal-700' : 'bg-gray-300'
+              }`}
+            >
+              <span
+                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                  isActive ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </button>
           </div>
 
           {/* Actions */}

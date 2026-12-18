@@ -212,6 +212,15 @@ export const SupplierDetailPage: React.FC = () => {
                 <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-purple-100/60 text-purple-800">
                   {supplier.category.replace(/_/g, ' ')}
                 </span>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
+                    supplier.is_active === false
+                      ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                      : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                  }`}
+                >
+                  {supplier.is_active === false ? 'Inactive' : 'Active'}
+                </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-1.5 mt-3 text-xs text-gray-500">

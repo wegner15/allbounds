@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, FileText, Calendar, DollarSign, Building } from 'lucide-react';
+import { X, DollarSign } from 'lucide-react';
 import { suppliersApi } from '../../../../lib/api/suppliers';
 import { financeApi } from '../../../../lib/api/finance';
 import type { Supplier, SupplierBill, FinanceCategoryOption } from '../../../../lib/types/finance';
@@ -97,8 +97,9 @@ export const SupplierBillModal: React.FC<SupplierBillModalProps> = ({
 
       onSaved(bill);
       onClose();
-    } catch (err: any) {
-      setError(err?.response?.data?.detail || err?.message || 'Failed to create supplier bill');
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { detail?: string } }; message?: string };
+      setError(apiErr?.response?.data?.detail || apiErr?.message || 'Failed to create supplier bill');
     } finally {
       setSubmitting(false);
     }

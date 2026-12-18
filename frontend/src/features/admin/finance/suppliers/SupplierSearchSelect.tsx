@@ -72,16 +72,27 @@ export const SupplierSearchSelect: React.FC<SupplierSearchSelectProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [isOpen]);
 
-  // Focus search input and set initial highlight when opening
+  // Focus search input when opening
   useEffect(() => {
     if (isOpen) {
-      const selectedIdx = filteredSuppliers.findIndex((s) => s.id === value);
-      setHighlightedIndex(selectedIdx >= 0 ? selectedIdx : 0);
       requestAnimationFrame(() => {
         searchInputRef.current?.focus();
       });
     }
   }, [isOpen]);
+
+  const openDropdown = () => {
+    if (disabled) return;
+    const selectedIdx = suppliers.findIndex((s) => s.id === value);
+    setSearchTerm('');
+    setHighlightedIndex(selectedIdx >= 0 ? selectedIdx : 0);
+    setIsOpen(true);
+  };
+
+  const closeDropdown = () => {
+    setIsOpen(false);
+    setSearchTerm('');
+  };
 
   // Reset highlight when search term changes
   useEffect(() => {
@@ -101,8 +112,7 @@ export const SupplierSearchSelect: React.FC<SupplierSearchSelectProps> = ({
 
   const handleSelect = (supplier: Supplier) => {
     onChange(supplier.id);
-    setIsOpen(false);
-    setSearchTerm('');
+    closeDropdown();
     triggerRef.current?.focus();
   };
 
@@ -110,7 +120,7 @@ export const SupplierSearchSelect: React.FC<SupplierSearchSelectProps> = ({
     if (!isOpen) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        if (!disabled) setIsOpen(true);
+        openDropdown();
       }
       return;
     }
@@ -138,8 +148,7 @@ export const SupplierSearchSelect: React.FC<SupplierSearchSelectProps> = ({
         break;
       case 'Escape':
         e.preventDefault();
-        setIsOpen(false);
-        setSearchTerm('');
+        closeDropdown();
         triggerRef.current?.focus();
         break;
       default:
@@ -157,7 +166,7 @@ export const SupplierSearchSelect: React.FC<SupplierSearchSelectProps> = ({
         role="combobox"
         aria-expanded={isOpen}
         aria-haspopup="listbox"
-        onClick={() => !disabled && setIsOpen((prev) => !prev)}
+        onClick={() => (isOpen ? closeDropdown() : openDropdown())}
         className={`w-full px-3.5 py-2.5 border rounded-xl text-sm bg-white text-left flex items-center justify-between gap-2 transition-all ${
           isOpen
             ? 'border-teal-500 ring-2 ring-teal-500/30'

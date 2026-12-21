@@ -55,8 +55,8 @@ def _quote_dict(q) -> Dict[str, Any]:
 
 
 def _validate(data: QuoteWrite) -> None:
-    if data.pricing_method not in ("markup", "margin"):
-        raise HTTPException(422, "pricing_method must be 'markup' or 'margin'")
+    if data.pricing_method not in ("markup", "margin", "fixed", "none"):
+        raise HTTPException(422, "pricing_method must be 'markup', 'margin', 'fixed', or 'none'")
     if data.pricing_method == "margin" and data.pricing_value >= 100:
         raise HTTPException(422, "Target margin must be below 100%")
     if data.start_date and data.end_date and data.end_date < data.start_date:

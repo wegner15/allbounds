@@ -50,6 +50,10 @@ def calculate_scenario(quote: Dict[str, Any], scenario: Dict[str, Any]) -> Dict[
         if v >= 100:
             raise ValueError("Target margin must be below 100%")
         gross = total_cost / (1 - v / 100)
+    elif method == "fixed":
+        gross = total_cost + v
+    elif method == "none":
+        gross = total_cost
     else:
         gross = total_cost * (1 + v / 100)
 
@@ -88,6 +92,8 @@ def calculate_scenario(quote: Dict[str, Any], scenario: Dict[str, Any]) -> Dict[
     # Optional extras: priced with the same pricing method, shown separately
     if method == "margin":
         opt_sell = optional_cost / (1 - v / 100)
+    elif method in ("fixed", "none"):
+        opt_sell = optional_cost
     else:
         opt_sell = optional_cost * (1 + v / 100)
 

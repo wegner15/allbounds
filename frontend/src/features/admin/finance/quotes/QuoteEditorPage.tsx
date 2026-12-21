@@ -1235,7 +1235,19 @@ export const QuoteEditorPage: React.FC = () => {
                       </span>
                     </div>
                     <span className="text-[11px] text-gray-500">
-                      Pricing Mode: <strong className="uppercase">{form.pricing_method}</strong> ({form.pricing_value}%)
+                      Pricing Mode:{' '}
+                      <strong className="uppercase">
+                        {form.pricing_method === 'none'
+                          ? 'No Markup'
+                          : form.pricing_method === 'fixed'
+                          ? 'Fixed Value'
+                          : form.pricing_method}
+                      </strong>{' '}
+                      {form.pricing_method === 'none'
+                        ? '(0%)'
+                        : form.pricing_method === 'fixed'
+                        ? `(+${form.currency} ${fmt(form.pricing_value)})`
+                        : `(${form.pricing_value}%)`}
                     </span>
                   </div>
                 </div>
@@ -1311,27 +1323,39 @@ export const QuoteEditorPage: React.FC = () => {
                     disabled={locked}
                     className={inp}
                     value={form.pricing_method}
-                    onChange={(e) =>
-                      set('pricing_method', e.target.value as 'markup' | 'margin')
-                    }
+                    onChange={(e) => {
+                      const nextMethod = e.target.value as 'markup' | 'margin' | 'fixed' | 'none';
+                      set('pricing_method', nextMethod);
+                      if (nextMethod === 'none') {
+                        set('pricing_value', 0);
+                      }
+                    }}
                   >
                     <option value="markup">Markup on Direct Cost (Cost × (1 + %))</option>
                     <option value="margin">Target Profit Margin (Cost ÷ (1 − %))</option>
+                    <option value="fixed">Fixed Value Markup (Cost + Fixed Amount)</option>
+                    <option value="none">No Markup (At Cost)</option>
                   </select>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="font-semibold text-gray-700 block mb-1">
-                      {form.pricing_method === 'markup' ? 'Markup %' : 'Target Margin %'}
+                      {form.pricing_method === 'markup'
+                        ? 'Markup %'
+                        : form.pricing_method === 'margin'
+                        ? 'Target Margin %'
+                        : form.pricing_method === 'fixed'
+                        ? `Fixed Markup (${form.currency})`
+                        : 'Markup'}
                     </label>
                     <input
-                      disabled={locked}
+                      disabled={locked || form.pricing_method === 'none'}
                       type="number"
                       min={0}
-                      step="0.1"
-                      className={inp}
-                      value={form.pricing_value}
+                      step={form.pricing_method === 'fixed' ? '0.01' : '0.1'}
+                      className={`${inp} ${form.pricing_method === 'none' ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : ''}`}
+                      value={form.pricing_method === 'none' ? 0 : form.pricing_value}
                       onChange={(e) => set('pricing_value', Number(e.target.value))}
                     />
                   </div>

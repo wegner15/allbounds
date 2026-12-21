@@ -40,7 +40,7 @@ export interface QuoteResult {
 export interface QuoteWrite {
   name: string; destination?: string | null; category?: string | null; client_id?: number | null;
   client_name?: string | null; lead_reference?: string | null; start_date?: string | null; end_date?: string | null;
-  currency: string; pricing_method: 'markup' | 'margin'; pricing_value: number; contingency_percent: number;
+  currency: string; pricing_method: 'markup' | 'margin' | 'fixed' | 'none'; pricing_value: number; contingency_percent: number;
   tax_enabled: boolean; tax_name?: string | null; tax_rate: number; tax_inclusive: boolean; notes?: string | null;
   scenarios: QuoteScenario[]; days: QuoteDay[]; items: QuoteItem[]; discounts: QuoteDiscount[];
 }
@@ -128,6 +128,10 @@ export function calculateScenarioLocally(
   let gross = totalCost;
   if (method === 'margin') {
     gross = v >= 100 ? totalCost : totalCost / (1 - v / 100);
+  } else if (method === 'fixed') {
+    gross = totalCost + v;
+  } else if (method === 'none') {
+    gross = totalCost;
   } else {
     gross = totalCost * (1 + v / 100);
   }
@@ -171,6 +175,8 @@ export function calculateScenarioLocally(
   let optSell = optionalCost;
   if (method === 'margin') {
     optSell = v >= 100 ? optionalCost : optionalCost / (1 - v / 100);
+  } else if (method === 'fixed' || method === 'none') {
+    optSell = optionalCost;
   } else {
     optSell = optionalCost * (1 + v / 100);
   }

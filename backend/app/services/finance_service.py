@@ -24,6 +24,7 @@ from app.schemas.finance import (
     InvoiceUpdate,
     InvoiceProfitabilityResponse,
     PaymentReceiptCreate,
+    PaymentReceiptUpdate,
     TravelVoucherCreate,
     TravelVoucherUpdate,
     PaymentVoucherCreate,
@@ -1108,6 +1109,21 @@ class FinanceService:
         receipt = db.query(PaymentReceipt).filter(PaymentReceipt.id == receipt_id).first()
         if receipt:
             self._ensure_receipt_received_from(db, receipt)
+        return receipt
+
+    def update_receipt(
+        self, db: Session, receipt_id: int, receipt_update: PaymentReceiptUpdate
+    ) -> Optional[PaymentReceipt]:
+        receipt = self.get_receipt(db, receipt_id)
+        if not receipt:
+            return None
+
+        update_data = receipt_update.dict(exclude_unset=True)
+        for field, value in update_data.items():
+            setattr(receipt, field, value)
+
+        db.commit()
+        db.refresh(receipt)
         return receipt
 
     def get_receipt_by_code(self, db: Session, code: str) -> Optional[PaymentReceipt]:

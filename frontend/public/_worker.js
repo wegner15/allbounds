@@ -2414,7 +2414,7 @@ async function renderRegionDetail(apiBaseUrl, slug) {
   const title = `${region.name} Safari & Travel Guide | ${SITE_NAME}`;
   const description =
     cleanText(region.description, 160) ||
-    `Explore countries, safaris, and travel experiences in ${region.name} with ${SITE_NAME}.`;
+    `Explore destinations, safaris, and travel experiences in ${region.name} with ${SITE_NAME}.`;
   const image = getImageUrl(region.image_id || region.cover_image);
 
   const countries = Array.isArray(region.countries) ? region.countries : [];
@@ -2430,7 +2430,7 @@ async function renderRegionDetail(apiBaseUrl, slug) {
     <article>
       <h1>${escapeHtml(region.name)} Destinations &amp; Safaris</h1>
       <p>${escapeHtml(description)}</p>
-      ${countries.length > 0 ? `<section><h2>Countries in ${escapeHtml(region.name)}</h2><ul>${countries.filter((c) => c && c.slug).map((c) => `<li><a href="/destinations/${escapeHtml(c.slug)}/">${escapeHtml(c.name)}</a>${c.description ? ` — ${escapeHtml(cleanText(c.description, 140))}` : ''}</li>`).join('')}</ul></section>` : ''}
+      ${countries.length > 0 ? `<section><h2>Destinations in ${escapeHtml(region.name)}</h2><ul>${countries.filter((c) => c && c.slug).map((c) => `<li><a href="/destinations/${escapeHtml(c.slug)}/">${escapeHtml(c.name)}</a>${c.description ? ` — ${escapeHtml(cleanText(c.description, 140))}` : ''}</li>`).join('')}</ul></section>` : ''}
     </article>
   `);
 
@@ -2455,7 +2455,7 @@ async function renderRegionDetail(apiBaseUrl, slug) {
     `Canonical URL: ${canonicalUrl}`,
     description,
     countries.length > 0
-      ? `## Countries in ${region.name}\n\n${mdBullets(
+      ? `## Destinations in ${region.name}\n\n${mdBullets(
           countries
             .filter((c) => c && c.slug)
             .map(

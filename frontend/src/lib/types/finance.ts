@@ -280,6 +280,16 @@ export interface PaymentReceiptCreateRequest {
   notes?: string;
 }
 
+export interface PaymentReceiptUpdateRequest {
+  receipt_date?: string;
+  payment_date?: string;
+  payment_reference?: string;
+  payment_method?: string;
+  payment_provider?: string;
+  payment_status?: string;
+  notes?: string;
+}
+
 export interface SupplierDetails {
   supplier_name: string;
   company_name?: string;

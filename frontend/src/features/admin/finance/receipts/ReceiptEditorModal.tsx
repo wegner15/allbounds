@@ -67,12 +67,18 @@ export const ReceiptEditorModal: React.FC<ReceiptEditorModalProps> = ({
           address: c.address || '',
         };
 
+        const todayStr = new Date().toISOString().split('T')[0];
+        const resolvedPaymentDate =
+          receiptDate === todayStr
+            ? new Date().toISOString()
+            : `${receiptDate}T12:00:00.000Z`;
+
         const created = await financeApi.createReceipt({
           invoice_id: invoice.id,
           booking_id: invoice.booking_id,
           payment_reference: paymentReference.trim(),
           receipt_date: receiptDate,
-          payment_date: new Date().toISOString(),
+          payment_date: resolvedPaymentDate,
           amount_received: Number(amountReceived),
           currency: invoice.currency,
           exchange_rate_to_usd: invoice.exchange_rate_to_usd,

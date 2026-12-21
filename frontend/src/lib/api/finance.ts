@@ -7,6 +7,7 @@ import type {
   InvoiceUpdateRequest,
   PaymentReceipt,
   PaymentReceiptCreateRequest,
+  PaymentReceiptUpdateRequest,
   TravelVoucher,
   TravelVoucherCreateRequest,
   TravelVoucherUpdateRequest,
@@ -158,6 +159,10 @@ export const financeApi = {
 
   async createReceipt(data: PaymentReceiptCreateRequest): Promise<PaymentReceipt> {
     return apiClient.post<PaymentReceipt>('/finance/receipts', data);
+  },
+
+  async updateReceipt(id: number, data: PaymentReceiptUpdateRequest): Promise<PaymentReceipt> {
+    return apiClient.put<PaymentReceipt>(`/finance/receipts/${id}`, data);
   },
 
   async sendReceiptEmail(id: number, data: {

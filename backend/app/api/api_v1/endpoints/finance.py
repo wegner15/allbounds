@@ -20,6 +20,7 @@ from app.schemas.finance import (
     InvoiceProfitabilityResponse,
     PaymentReceiptResponse,
     PaymentReceiptCreate,
+    PaymentReceiptUpdate,
     TravelVoucherResponse,
     TravelVoucherCreate,
     TravelVoucherFromBookingCreate,
@@ -339,6 +340,20 @@ def get_receipt(
 ) -> Any:
     """Get payment receipt details."""
     receipt = finance_service.get_receipt(db, receipt_id)
+    if not receipt:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Receipt not found")
+    return receipt
+
+
+@router.put("/receipts/{receipt_id}", response_model=PaymentReceiptResponse)
+def update_receipt(
+    receipt_id: int,
+    receipt_update: PaymentReceiptUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_finance_or_admin)
+) -> Any:
+    """Update payment receipt metadata such as receipt date, payment date, reference, or notes."""
+    receipt = finance_service.update_receipt(db, receipt_id, receipt_update)
     if not receipt:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Receipt not found")
     return receipt

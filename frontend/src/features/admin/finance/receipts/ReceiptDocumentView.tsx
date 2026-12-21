@@ -24,6 +24,7 @@ interface ReceiptDocumentViewProps {
   receipt: PaymentReceipt;
   settings?: CompanyFinanceSettings | null;
   onSendEmail?: () => void;
+  onEditDate?: () => void;
   isPublicView?: boolean;
 }
 
@@ -31,6 +32,7 @@ export const ReceiptDocumentView: React.FC<ReceiptDocumentViewProps> = ({
   receipt,
   settings,
   onSendEmail,
+  onEditDate,
   isPublicView = false
 }) => {
   const documentRef = useRef<HTMLDivElement>(null);
@@ -72,6 +74,15 @@ export const ReceiptDocumentView: React.FC<ReceiptDocumentViewProps> = ({
         )}
 
         <div className="flex items-center space-x-2">
+          {onEditDate && !isPublicView && (
+            <button
+              type="button"
+              onClick={onEditDate}
+              className="inline-flex items-center px-3 py-2 rounded-lg bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-medium shadow-sm transition cursor-pointer"
+            >
+              <Calendar className="w-4 h-4 mr-1.5 text-gray-500" /> Edit Date
+            </button>
+          )}
           {onSendEmail && !isPublicView && (
             <button
               type="button"

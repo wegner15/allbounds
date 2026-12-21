@@ -125,7 +125,7 @@ export const InvoiceDocumentView: React.FC<InvoiceDocumentViewProps> = ({
 
   // Stamp: PAID (dated at last payment), CANCELLED -> VOID, otherwise INVOICE (dated at invoice date)
   const lastPaymentDate = (invoice.receipts || [])
-    .map((r) => r.payment_date)
+    .map((r) => r.receipt_date || r.payment_date)
     .filter(Boolean)
     .sort()
     .pop();

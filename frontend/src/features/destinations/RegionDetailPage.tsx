@@ -231,7 +231,7 @@ const RegionDetailPage: React.FC = () => {
                     {countryCount > 0 && (
                       <div className="text-center p-4 bg-gray-50 rounded-lg">
                         <div className="text-2xl font-bold text-primary">{countryCount}</div>
-                        <div className="text-sm text-gray-600">{countryCount === 1 ? 'Country' : 'Countries'}</div>
+                        <div className="text-sm text-gray-600">{countryCount === 1 ? 'Destination' : 'Destinations'}</div>
                       </div>
                     )}
                     {packageCount > 0 && (
@@ -250,10 +250,10 @@ const RegionDetailPage: React.FC = () => {
                 )}
               </div>
 
-              {/* Countries in Region */}
+              {/* Destinations in Region */}
               {region.countries && region.countries.length > 0 && (
                 <div className="bg-white rounded-lg shadow-sm p-6 mb-8">
-                  <h2 className="text-2xl font-playfair text-charcoal mb-6">Countries in {region.name}</h2>
+                  <h2 className="text-2xl font-playfair text-charcoal mb-6">Destinations in {region.name}</h2>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {region.countries.map(country => (
                       <Link

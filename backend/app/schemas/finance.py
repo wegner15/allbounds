@@ -294,6 +294,16 @@ class PaymentReceiptCreate(PaymentReceiptBase):
     amount_in_words: Optional[str] = None # If None, auto-calculated
 
 
+class PaymentReceiptUpdate(BaseModel):
+    receipt_date: Optional[date] = None
+    payment_date: Optional[datetime] = None
+    payment_reference: Optional[str] = None
+    payment_method: Optional[str] = None
+    payment_provider: Optional[str] = None
+    payment_status: Optional[str] = None
+    notes: Optional[str] = None
+
+
 class PaymentReceiptResponse(PaymentReceiptBase):
     id: int
     receipt_number: str
